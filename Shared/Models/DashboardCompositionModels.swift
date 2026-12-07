@@ -130,13 +130,15 @@ struct DashboardComposition: Codable, Equatable, Sendable {
 enum HomeSection: Hashable, Identifiable, Sendable {
     case claude(AccountID)
     case codex
+    case muse
 
     /// What `sectionOrder` stores: the account's own identifier (`main`,
-    /// `acct-<id>`) or `codex`.
+    /// `acct-<id>`), `codex` or `muse`.
     var storageID: String {
         switch self {
         case .claude(let account): return account.rawValue
         case .codex: return Self.codexID
+        case .muse: return Self.museID
         }
     }
 
@@ -146,16 +148,30 @@ enum HomeSection: Hashable, Identifiable, Sendable {
         switch self {
         case .claude: return .claude
         case .codex: return .codex
+        case .muse: return .muse
+        }
+    }
+
+    /// The section of a provider that has one section (every provider but
+    /// Claude, whose sections are its accounts).
+    init?(provider: MetricProvider) {
+        switch provider {
+        case .claude: return nil
+        case .codex: self = .codex
+        case .muse: self = .muse
         }
     }
 
     static let codexID = "codex"
+    static let museID = "muse"
 
     /// Nil for anything this build would never have written, so a stored
     /// order cannot smuggle an arbitrary string into an account id.
     init?(storageID: String) {
         if storageID == Self.codexID {
             self = .codex
+        } else if storageID == Self.museID {
+            self = .muse
         } else if AccountID.isValid(storageID) {
             self = .claude(AccountID(rawValue: storageID))
         } else {
@@ -215,7 +231,7 @@ enum HomeSectionOrder {
     /// account land at the same place.
     static func defaultOrder(accounts: [AccountID]) -> [HomeSection] {
         accounts.filter(\.isMain).map(HomeSection.claude)
-            + [.codex]
+            + [.codex, .muse]
             + accounts.filter { !$0.isMain }.map(HomeSection.claude)
     }
 

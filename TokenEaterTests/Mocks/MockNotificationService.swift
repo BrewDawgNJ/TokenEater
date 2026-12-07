@@ -76,11 +76,11 @@ final class MockNotificationService: NotificationServiceProtocol {
         lastReminderSchedule = (sessionResetsAt, weeklyResetsAt, toggles)
     }
 
-    var codexEvaluations: [(windows: [CodexWindowSnapshot], toggles: NotificationToggles)] = []
+    var codexEvaluations: [(windows: [RateWindowSnapshot], toggles: NotificationToggles)] = []
     var codexTokenExpiredFires = 0
     var codexRemindersCancelled = 0
 
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles) {
+    func evaluateCodex(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
         codexEvaluations.append((windows, toggles))
     }
 
@@ -90,6 +90,22 @@ final class MockNotificationService: NotificationServiceProtocol {
 
     func cancelCodexReminders() {
         codexRemindersCancelled += 1
+    }
+
+    var museEvaluations: [(windows: [RateWindowSnapshot], toggles: NotificationToggles)] = []
+    var museLoginNeededFires = 0
+    var museRemindersCancelled = 0
+
+    func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        museEvaluations.append((windows, toggles))
+    }
+
+    func notifyMuseLoginNeeded(toggles: NotificationToggles) {
+        museLoginNeededFires += 1
+    }
+
+    func cancelMuseReminders() {
+        museRemindersCancelled += 1
     }
 
     func checkVendorHealth(_ status: VendorStatus, toggles: NotificationToggles) {

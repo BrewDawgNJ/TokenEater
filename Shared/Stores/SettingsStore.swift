@@ -97,6 +97,7 @@ final class SettingsStore: ObservableObject {
         var providers: [MetricProvider] = []
         if claudeEnabled { providers.append(.claude) }
         if codexEnabled { providers.append(.codex) }
+        if museEnabled { providers.append(.muse) }
         return providers
     }
 
@@ -172,6 +173,7 @@ final class SettingsStore: ObservableObject {
             switch section {
             case .claude(let id): return running.contains(id)
             case .codex: return codexEnabled
+            case .muse: return museEnabled
             }
         }
     }
@@ -193,6 +195,7 @@ final class SettingsStore: ObservableObject {
             switch section {
             case .claude(let id): return ModeChoice(mode: .claude, account: id)
             case .codex: return ModeChoice(mode: .codex)
+            case .muse: return ModeChoice(mode: .muse)
             }
         }
         guard choices.count > 1 else { return [] }
@@ -335,6 +338,37 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Gives a window-based provider its place in the All layouts the first
+    /// time it is turned on: a section in the popover, a segment in the menu
+    /// bar. Once per install and provider (its own flag), so a provider the
+    /// user later takes out of a layout stays out. Codex predates this and
+    /// lives in the built-in templates instead, so only later providers need
+    /// it.
+    func seedProviderOnce(_ provider: MetricProvider) {
+        guard provider.isWindowBased, provider != .codex else { return }
+        let flag = "seededProvider.\(provider.rawValue)"
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: flag) else { return }
+        defaults.set(true, forKey: flag)
+
+        if activeProviderMode == .all {
+            popoverComposition = popoverComposition.addingProviderSection(provider)
+            menuBarComposition = menuBarComposition.addingProviderSegments(provider)
+            return
+        }
+        let popoverKey = "popoverComposition" + ProviderMode.all.storageSuffix
+        let storedPopover = defaults.data(forKey: popoverKey)
+            .flatMap { try? JSONDecoder().decode(PopoverComposition.self, from: $0) }
+            .map(Self.reconcile) ?? Self.seededPopover(for: .all)
+        if let data = try? JSONEncoder().encode(storedPopover.addingProviderSection(provider)) {
+            defaults.set(data, forKey: popoverKey)
+        }
+        let menuBarKey = "menuBarComposition" + ProviderMode.all.storageSuffix
+        if let data = try? JSONEncoder().encode(allModeMenuBarComposition.addingProviderSegments(provider)) {
+            defaults.set(data, forKey: menuBarKey)
+        }
+    }
+
     /// Forgets everything stored for a removed account: its own mode's
     /// layouts, every segment and element that targeted it (saved layouts and
     /// templates included), and its glance card choice.
@@ -460,6 +494,17 @@ final class SettingsStore: ObservableObject {
     @Published var codexEnabled: Bool {
         didSet {
             UserDefaults.standard.set(codexEnabled, forKey: "codexEnabled")
+            reconcileProviderMode()
+        }
+    }
+
+    /// Whether Muse usage is tracked at all. Auto-enabled once, on the first
+    /// launch that finds a Muse install with a login on disk, exactly like
+    /// `codexEnabled`; afterwards only the user flips it.
+    @Published var museEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(museEnabled, forKey: "museEnabled")
+            if museEnabled { seedProviderOnce(.muse) }
             reconcileProviderMode()
         }
     }
@@ -830,11 +875,23 @@ final class SettingsStore: ObservableObject {
         return detected
     }
 
+    /// Decides the Muse toggle on first launch and honours the user's choice
+    /// afterwards, with the same once-per-install guard as Codex. The probe
+    /// only checks that the executable and Muse's login file exist: it never
+    /// launches the CLI and never opens the file.
+    private static func resolveMuseEnabled(detected: () -> Bool) -> Bool {
+        if let stored = UserDefaults.standard.object(forKey: "museEnabled") as? Bool { return stored }
+        let value = detected()
+        UserDefaults.standard.set(value, forKey: "museEnabled")
+        return value
+    }
+
     init(
         notificationService: NotificationServiceProtocol = NotificationService(),
         tokenProvider: TokenProviderProtocol = TokenProvider.forMainAccount(),
         sharedFileService: SharedFileServiceProtocol = SharedFileService(),
-        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() }
+        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
+        museDetected: @escaping () -> Bool = { MuseCLIClient.looksLoggedIn() }
     ) {
         self.notificationService = notificationService
         self.tokenProvider = tokenProvider
@@ -855,6 +912,7 @@ final class SettingsStore: ObservableObject {
         self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)
+        self.museEnabled = Self.resolveMuseEnabled(detected: museDetected)
         // Defaults to true so every existing install keeps tracking Claude.
         self.claudeEnabled = UserDefaults.standard.object(forKey: "claudeEnabled") as? Bool ?? true
         self.lastSeenVersion = UserDefaults.standard.string(forKey: "lastSeenVersion") ?? ""
@@ -1020,6 +1078,10 @@ final class SettingsStore: ObservableObject {
             self._activeProviderMode = Published(initialValue: restoredMode)
             loadCompositions(suffix: compositionSuffix, mode: restoredMode, account: focusedClaudeAccount)
         }
+
+        // The first-launch probe can turn Muse on, and didSet does not fire
+        // in init: give it its place in the All layouts here (once).
+        if museEnabled { seedProviderOnce(.muse) }
     }
 
     // MARK: - Popover persistence
@@ -1148,8 +1210,13 @@ final class SettingsStore: ObservableObject {
         // Both single-provider modes need this: an All layout built entirely
         // out of Codex elements strands Claude mode exactly the same way.
         let hasMetric = seeded.elements.contains { $0.kind.provider != nil }
-        if !hasMetric, mode.provider != nil {
-            seeded.elements = PopoverBuiltinTemplate.sideBySide.composition.elements
+        if !hasMetric, let provider = mode.provider {
+            // The built-in templates name Claude and Codex only; a later
+            // window-based provider starts from Codex's cells, mapped onto
+            // its own kinds.
+            let template = PopoverBuiltinTemplate.sideBySide.composition
+            let source = provider == .muse ? template.mappingWindowCells(from: .codex, to: provider) : template
+            seeded.elements = source.elements
                 .filter { mode.shows($0.kind.provider) }
         }
         return seeded.elements.isEmpty ? .default : seeded
@@ -1180,10 +1247,12 @@ final class SettingsStore: ObservableObject {
         if mode == .claude {
             seeded.segments = seeded.segments.map { var segment = $0; segment.account = nil; return segment }
         }
-        if seeded.segments.isEmpty, mode == .codex {
+        if seeded.segments.isEmpty, let provider = mode.provider, provider.isWindowBased,
+           let session = MenuBarSegmentKind.windowUsage(provider, .session),
+           let weekly = MenuBarSegmentKind.windowUsage(provider, .weekly) {
             seeded.segments = [
-                MenuBarSegment(kind: .codexSession, style: .labelValue),
-                MenuBarSegment(kind: .codexWeekly, style: .labelValue),
+                MenuBarSegment(kind: session, style: .labelValue),
+                MenuBarSegment(kind: weekly, style: .labelValue),
             ]
         }
         return seeded.segments.isEmpty ? .default : seeded

@@ -1,14 +1,14 @@
 import Foundation
 
-/// What a Codex rate-limit window represents, derived from its duration rather
-/// than its position in the payload.
+/// What a provider's rate-limit window represents (Codex, Muse), derived from
+/// its duration rather than its position in the payload.
 ///
-/// This distinction is load-bearing: the API's `primary_window` is the 5h
+/// For Codex this distinction is load-bearing: the API's `primary_window` is the 5h
 /// session window on `plus` / `pro`, but the *weekly* one on plans that have no
 /// session window at all (`prolite` returns a 604 800 s primary and a null
 /// secondary). Anything keyed on "primary means session" mislabels those
 /// accounts and gives them the wrong notification cadence.
-enum CodexWindowKind: String, Codable, CaseIterable, Sendable {
+enum RateWindowKind: String, Codable, CaseIterable, Sendable {
     /// Short rolling window, 5 h in every payload observed so far.
     case session
     /// Long rolling window, 7 days in every payload observed so far.
@@ -22,7 +22,7 @@ enum CodexWindowKind: String, Codable, CaseIterable, Sendable {
     /// tweak of either does not flip the classification. The weekly band is
     /// still closed on both sides: a 30-day or 365-day window is not a week,
     /// and calling it "Weekly" would also route it to weekly notifications.
-    static func classify(seconds: Int) -> CodexWindowKind {
+    static func classify(seconds: Int) -> RateWindowKind {
         if seconds <= 0 { return .other }
         if seconds <= 6 * 3600 { return .session }
         if (5 * 86_400)...(10 * 86_400) ~= seconds { return .weekly }
@@ -72,11 +72,12 @@ enum CodexWindowKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// View-facing snapshot of one Codex window, published by `CodexUsageStore`.
+/// View-facing snapshot of one rate window, published by the window-based
+/// provider stores (`CodexUsageStore`, `MuseUsageStore`).
 /// Everything the menu bar, dashboard and widget need, already formatted, so no
 /// surface recomputes pacing or countdowns on its own.
-struct CodexWindowSnapshot: Equatable, Identifiable {
-    let kind: CodexWindowKind
+struct RateWindowSnapshot: Equatable, Identifiable {
+    let kind: RateWindowKind
     let pct: Int
     let utilization: Double
     let resetDate: Date?
@@ -91,9 +92,57 @@ struct CodexWindowSnapshot: Equatable, Identifiable {
     var label: String { kind.label(for: windowDuration) }
 }
 
+extension RateWindowSnapshot {
+    /// The one place a provider's raw window becomes a snapshot: countdown
+    /// strings and pacing are derived here, so Codex, Muse and any later
+    /// window-based provider format and pace identically.
+    static func make(
+        kind: RateWindowKind,
+        usedPercent: Double,
+        resetDate: Date?,
+        windowDuration: TimeInterval,
+        isIdle: Bool,
+        margin: Double = 10,
+        schedule: PacingSchedule = .rolling,
+        now: Date = Date()
+    ) -> RateWindowSnapshot {
+        // Session windows read like the Claude 5h bucket (a countdown), weekly
+        // ones like the 7d bucket (a weekday + time).
+        let formatted = kind == .session
+            ? ResetCountdownFormatter.session(from: resetDate, now: now)
+            : ResetCountdownFormatter.weekly(from: resetDate, now: now)
+
+        let pacing: PacingResult? = resetDate.flatMap { reset in
+            PacingCalculator.calculate(
+                utilization: usedPercent,
+                resetsAt: reset,
+                windowDuration: windowDuration,
+                isIntraday: kind.isIntraday,
+                messagePool: kind.messagePool,
+                margin: margin,
+                now: now,
+                activeDays: schedule.effectiveActiveDays,
+                activeHours: schedule.effectiveHours
+            )
+        }
+
+        return RateWindowSnapshot(
+            kind: kind,
+            pct: Int(usedPercent.rounded()),
+            utilization: usedPercent,
+            resetDate: resetDate,
+            windowDuration: windowDuration,
+            isIdle: isIdle,
+            relativeReset: formatted.relative,
+            absoluteReset: formatted.absolute,
+            pacing: pacing
+        )
+    }
+}
+
 // MARK: - Notification bridging
 
-extension CodexWindowSnapshot {
+extension RateWindowSnapshot {
     /// Adapts the window to the shape `NotificationService` evaluates, so Codex
     /// windows go through the same threshold and Smart Color logic as the
     /// Claude buckets instead of a parallel copy of it.

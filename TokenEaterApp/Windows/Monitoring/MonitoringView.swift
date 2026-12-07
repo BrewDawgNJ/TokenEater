@@ -10,6 +10,8 @@ import SwiftUI
 /// (default / neon / pastel / monochrome) stay in control of the data hue.
 struct MonitoringView: View {
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
@@ -213,6 +215,8 @@ struct MonitoringView: View {
 
     var showsCodex: Bool { visibleProviders.contains(.codex) }
 
+    var showsMuse: Bool { visibleProviders.contains(.muse) }
+
     /// The page's sections: in All, every running Claude account and Codex
     /// in the section order of Studio; in a provider mode, the one it shows.
     private var columns: [HomeSection] {
@@ -346,9 +350,9 @@ struct MonitoringView: View {
                         .foregroundStyle(DS.Palette.textTertiary)
                 }
             }
-        case .codex:
-            DashboardColumnHeader(title: ProviderMode.codex.localizedLabel) {
-                ProviderGlyph(provider: .codex, size: 11)
+        case .codex, .muse:
+            DashboardColumnHeader(title: column.provider.toolName) {
+                ProviderGlyph(provider: column.provider, size: 11)
                     .foregroundStyle(DS.Palette.textTertiary)
             }
         }
@@ -382,12 +386,9 @@ struct MonitoringView: View {
                     )
                 }
         case (.hero, .codex):
-            CodexHeroCard()
-                .contextMenu {
-                    heroWindowMenu(for: .codex, options: codexStore.windows
-                        .sorted { $0.windowDuration < $1.windowDuration }
-                        .map { (id: $0.kind.rawValue, label: $0.kind.heroLabel(for: $0.windowDuration)) })
-                }
+            windowHero(WindowHeroCard(store: codexStore), store: codexStore)
+        case (.hero, .muse):
+            windowHero(WindowHeroCard(store: museStore), store: museStore)
 
         case (.windows, .claude):
             // The hero already shows one window, so the grid never repeats it.
@@ -402,19 +403,21 @@ struct MonitoringView: View {
                         return copy
                     })
             }
-        case (.windows, .codex):
-            grid(of: codexGridWindows
-                .map { window in
-                    labelled(TileDescriptor(
-                        id: "codex-" + window.id,
-                        label: window.kind.heroLabel(for: window.windowDuration),
-                        icon: window.kind == .session ? "timer" : "calendar",
-                        pct: window.pct,
-                        resetText: window.relativeReset,
-                        resetDate: window.resetDate,
-                        windowDuration: window.windowDuration
-                    ), for: .codex)
-                })
+        case (.windows, .codex), (.windows, .muse):
+            if let store = windowStores.store(for: provider) {
+                grid(of: gridWindows(of: store)
+                    .map { window in
+                        labelled(TileDescriptor(
+                            id: provider.rawValue + "-" + window.id,
+                            label: window.kind.heroLabel(for: window.windowDuration),
+                            icon: window.kind == .session ? "timer" : "calendar",
+                            pct: window.pct,
+                            resetText: window.relativeReset,
+                            resetDate: window.resetDate,
+                            windowDuration: window.windowDuration
+                        ), for: provider)
+                    })
+            }
 
         case (.pacing, .claude):
             // A pace measures frozen numbers against a clock that kept
@@ -422,20 +425,24 @@ struct MonitoringView: View {
             if usageStore.lastNumbersDate == nil, !usageStore.hasNoNumbers {
                 claudePacing(abreast: pacingAbreast)
             }
-        case (.pacing, .codex):
-            codexPacing(abreast: pacingAbreast)
+        case (.pacing, .codex), (.pacing, .muse):
+            if let store = windowStores.store(for: provider) {
+                windowPacing(store, abreast: pacingAbreast)
+            }
 
         case (.extraCredits, .claude):
             if let extra = usageStore.extraUsage, extra.isEnabled {
                 extraUsageTile(extra)
             }
-        case (.extraCredits, .codex):
+        case (.extraCredits, .codex), (.extraCredits, .muse):
             EmptyView()
 
         case (.footer, .claude):
             footerPills
         case (.footer, .codex):
             CodexFooterPills()
+        case (.footer, .muse):
+            MuseFooterPills()
         }
     }
 
@@ -478,9 +485,19 @@ struct MonitoringView: View {
         }
     }
 
+    /// A window-based provider's glance card, with its window picker.
+    private func windowHero(_ card: some View, store: any WindowedUsageStore) -> some View {
+        card.contextMenu {
+            heroWindowMenu(for: store.provider, options: store.windows
+                .sorted { $0.windowDuration < $1.windowDuration }
+                .map { (id: $0.kind.rawValue, label: $0.kind.heroLabel(for: $0.windowDuration)) })
+        }
+    }
+
     @ViewBuilder
-    private func codexPacing(abreast: Bool) -> some View {
-        let windows = codexStore.windows
+    private func windowPacing(_ store: any WindowedUsageStore, abreast: Bool) -> some View {
+        let provider = store.provider
+        let windows = store.windows
             .sorted { $0.windowDuration < $1.windowDuration }
             .filter { $0.pacing != nil }
         if abreast {
@@ -490,7 +507,7 @@ struct MonitoringView: View {
                         pacing: window.pacing!,
                         windowLabel: codexPacingLabel(window),
                         isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: .codex)
+                        labelPrefix: labelPrefix(for: provider)
                     )
                     .frame(maxWidth: .infinity)
                 }
@@ -502,7 +519,7 @@ struct MonitoringView: View {
                         pacing: window.pacing!,
                         windowLabel: codexPacingLabel(window),
                         isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: .codex)
+                        labelPrefix: labelPrefix(for: provider)
                     )
                 }
             }
@@ -512,7 +529,7 @@ struct MonitoringView: View {
     /// "Session pacing", "Weekly pacing", like Claude's cards. The bare
     /// window name read exactly like the window's own tile once no provider
     /// prefix stood in front of it (a headed column, Codex mode).
-    private func codexPacingLabel(_ window: CodexWindowSnapshot) -> String {
+    private func codexPacingLabel(_ window: RateWindowSnapshot) -> String {
         switch window.kind {
         case .session: return String(localized: "pacing.session.label")
         case .weekly: return String(localized: "pacing.weekly.label")
@@ -535,19 +552,14 @@ struct MonitoringView: View {
         secondaryTiles.filter { $0.id != claudeHeroTileID }
     }
 
-    /// Codex's small cards: every window but the hero's.
-    private var codexGridWindows: [CodexWindowSnapshot] {
-        codexStore.windows
+    /// A window-based provider's small cards: every window but the hero's.
+    private func gridWindows(of store: any WindowedUsageStore) -> [RateWindowSnapshot] {
+        let hero = WindowHeroCard<CodexUsageStore>.heroWindow(
+            of: store, pinned: settingsStore.heroWindow(for: store.provider)
+        )
+        return store.windows
             .sorted { $0.windowDuration < $1.windowDuration }
-            .filter { $0.id != codexHeroWindow?.id }
-    }
-
-    private var codexHeroWindow: CodexWindowSnapshot? {
-        if let pinned = settingsStore.heroWindow(for: .codex),
-           let match = codexStore.windows.first(where: { $0.kind.rawValue == pinned }) {
-            return match
-        }
-        return codexStore.windows.min { $0.windowDuration < $1.windowDuration }
+            .filter { $0.id != hero?.id }
     }
 
     /// The name a card label starts with while several sections share the
@@ -594,6 +606,9 @@ struct MonitoringView: View {
                 }
                 if showsCodex, codexStore.planType != .unknown {
                     DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
+                }
+                if showsMuse, let plan = museStore.planLabel {
+                    DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
                 }
             }
         }
@@ -646,6 +661,8 @@ struct MonitoringView: View {
                             Task { await store.refresh(force: true) }
                         case .codex:
                             Task { await codexStore.refresh(force: true) }
+                        case .muse:
+                            Task { await museStore.refresh(force: true) }
                         }
                     }
                 } label: {
@@ -1452,6 +1469,8 @@ private struct DashboardAccountPlanBadges: View {
 
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -1484,6 +1503,10 @@ private struct DashboardAccountPlanBadges: View {
                 case .codex:
                     if codexStore.planType != .unknown {
                         DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
+                    }
+                case .muse:
+                    if let plan = museStore.planLabel {
+                        DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
                     }
                 }
             }

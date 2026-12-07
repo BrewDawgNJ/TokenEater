@@ -27,6 +27,8 @@ enum MonitoringColumns {
             return [.claude(accounts.contains(focused) ? focused : .main)]
         case .codex:
             return sections.contains(.codex) ? [.codex] : []
+        case .muse:
+            return sections.contains(.muse) ? [.muse] : []
         }
     }
 

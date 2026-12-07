@@ -19,17 +19,39 @@ import Foundation
 enum MetricProvider: String, CaseIterable, Identifiable {
     case claude
     case codex
+    case muse
 
     var id: String { rawValue }
 
     /// The name the app puts in front of a user, and deliberately the
     /// provider rather than the tool: the two peers are Claude and OpenAI,
     /// not Claude and Codex. The detail sections still say "OpenAI Codex",
-    /// because by then you are looking at Codex specifically.
+    /// because by then you are looking at Codex specifically. Muse follows the
+    /// same rule: the provider is Meta, the tool is Muse.
     var displayName: String {
         switch self {
         case .claude: return "Claude"
         case .codex: return "OpenAI"
+        case .muse: return "Meta"
+        }
+    }
+
+    /// The tool's own name, for the mode pills and the detail sections.
+    var toolName: String {
+        switch self {
+        case .claude: return "Claude"
+        case .codex: return "Codex"
+        case .muse: return "Muse"
+        }
+    }
+
+    /// Whether the provider reports rolling windows (`RateWindowSnapshot`s)
+    /// rather than Claude's named buckets. Every window-based provider shares
+    /// the same surfaces, notifications and pacing path.
+    var isWindowBased: Bool {
+        switch self {
+        case .claude: return false
+        case .codex, .muse: return true
         }
     }
 }
@@ -44,22 +66,31 @@ enum ProviderMode: String, Codable, CaseIterable, Identifiable {
     case all
     case claude
     case codex
+    case muse
 
     var id: String { rawValue }
+
+    init(provider: MetricProvider) {
+        switch provider {
+        case .claude: self = .claude
+        case .codex: self = .codex
+        case .muse: self = .muse
+        }
+    }
 
     var provider: MetricProvider? {
         switch self {
         case .all: return nil
         case .claude: return .claude
         case .codex: return .codex
+        case .muse: return .muse
         }
     }
 
     var localizedLabel: String {
         switch self {
         case .all: return String(localized: "providerMode.all")
-        case .claude: return "Claude"
-        case .codex: return "Codex"
+        case .claude, .codex, .muse: return provider?.toolName ?? ""
         }
     }
 
@@ -82,9 +113,12 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     // Codex usage. Additive raw values, same lossy-decode property as the
     // popover kinds: an older build drops what it does not recognise.
     case codexSession, codexWeekly
+    // Muse usage, same additive rule.
+    case museSession, museWeekly
     // Pacing (delta vs linear pace)
     case sessionPacing, weeklyPacing, fablePacing
     case codexSessionPacing, codexWeeklyPacing
+    case museSessionPacing, museWeeklyPacing
     // Status / time
     case sessionReset, serviceStatus
 
@@ -93,7 +127,8 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var isPacing: Bool {
         switch self {
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing,
+             .museSessionPacing, .museWeeklyPacing:
             return true
         default:
             return false
@@ -107,10 +142,11 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly:
+             .codexSession, .codexWeekly, .museSession, .museWeekly:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing,
+             .museSessionPacing, .museWeeklyPacing:
             return .pacing
         case .sessionReset, .serviceStatus:
             return .status
@@ -137,7 +173,8 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var isPresenceGated: Bool {
         switch self {
         case .sonnet, .fable, .extraCredits, .fablePacing,
-             .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
+             .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing,
+             .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
             return true
         default:
             return false
@@ -150,6 +187,8 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
             return .codex
+        case .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
+            return .muse
         case .session, .weekly, .sonnet, .fable, .extraCredits,
              .sessionPacing, .weeklyPacing, .fablePacing, .sessionReset:
             return .claude
@@ -478,6 +517,9 @@ extension MenuBarSegmentKind {
         case .codexWeekly: return "calendar.badge.clock"
         case .sessionPacing, .weeklyPacing, .fablePacing: return "speedometer"
         case .codexSessionPacing, .codexWeeklyPacing: return "speedometer"
+        case .museSession: return "bolt.horizontal.fill"
+        case .museWeekly: return "calendar.badge.clock"
+        case .museSessionPacing, .museWeeklyPacing: return "speedometer"
         case .sessionReset: return "clock.arrow.circlepath"
         case .serviceStatus: return "dot.radiowaves.left.and.right"
         }
@@ -496,5 +538,60 @@ extension MenuBarSegment {
             style: kind.allowedStyles.first ?? .text,
             account: kind.provider == .claude && account?.isMain == false ? account : nil
         )
+    }
+}
+
+// MARK: - Window-based providers
+
+extension MenuBarSegmentKind {
+    /// The window a window-based provider's kind reads (Codex, Muse), or nil
+    /// for Claude kinds and neutral ones. With `provider` it names the one
+    /// `RateWindowSnapshot` a surface draws, so the renderers resolve every
+    /// window-based provider through one path instead of one switch each.
+    var windowKind: RateWindowKind? {
+        switch self {
+        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing: return .session
+        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing: return .weekly
+        default: return nil
+        }
+    }
+
+    /// The usage (level) kind of a window-based provider's window.
+    static func windowUsage(_ provider: MetricProvider, _ window: RateWindowKind) -> MenuBarSegmentKind? {
+        switch (provider, window) {
+        case (.codex, .session): return .codexSession
+        case (.codex, .weekly): return .codexWeekly
+        case (.muse, .session): return .museSession
+        case (.muse, .weekly): return .museWeekly
+        case (.claude, _), (_, .other): return nil
+        }
+    }
+
+    /// The pacing kind of a window-based provider's window.
+    static func windowPacing(_ provider: MetricProvider, _ window: RateWindowKind) -> MenuBarSegmentKind? {
+        switch (provider, window) {
+        case (.codex, .session): return .codexSessionPacing
+        case (.codex, .weekly): return .codexWeeklyPacing
+        case (.muse, .session): return .museSessionPacing
+        case (.muse, .weekly): return .museWeeklyPacing
+        case (.claude, _), (_, .other): return nil
+        }
+    }
+}
+
+extension MenuBarComposition {
+    /// The bar with a window-based provider's session segment, when the
+    /// provider has none yet (Muse when it is first turned on). One segment,
+    /// not two: next to the notch a bar runs out of room fast, and the
+    /// weekly one is a click away in Studio. Unchanged when the provider
+    /// already has a segment, so one the user removed is not put back.
+    func addingProviderSegments(_ provider: MetricProvider) -> MenuBarComposition {
+        guard provider.isWindowBased,
+              !segments.contains(where: { $0.kind.provider == provider }),
+              let session = MenuBarSegmentKind.windowUsage(provider, .session) else { return self }
+        var next = self
+        let insertAt = segments.lastIndex { $0.kind.provider != nil }.map { $0 + 1 } ?? segments.count
+        next.segments.insert(MenuBarSegment(kind: session, style: .labelValue), at: insertAt)
+        return next
     }
 }

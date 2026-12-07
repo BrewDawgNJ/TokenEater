@@ -1,29 +1,29 @@
 import Testing
 import Foundation
 
-@Suite("CodexWindowKind + window resolution")
-struct CodexWindowKindTests {
+@Suite("RateWindowKind + window resolution")
+struct RateWindowKindTests {
 
     // MARK: - Classification
 
     @Test("windows are classified by duration, never by position")
     func classification() {
-        #expect(CodexWindowKind.classify(seconds: 18_000) == .session)
-        #expect(CodexWindowKind.classify(seconds: 300 * 60) == .session)
-        #expect(CodexWindowKind.classify(seconds: 604_800) == .weekly)
-        #expect(CodexWindowKind.classify(seconds: 5 * 86_400) == .weekly)
-        #expect(CodexWindowKind.classify(seconds: 43_200) == .other)
-        #expect(CodexWindowKind.classify(seconds: 0) == .other)
-        #expect(CodexWindowKind.classify(seconds: -1) == .other)
-        #expect(CodexWindowKind.classify(seconds: 10 * 86_400) == .weekly)
+        #expect(RateWindowKind.classify(seconds: 18_000) == .session)
+        #expect(RateWindowKind.classify(seconds: 300 * 60) == .session)
+        #expect(RateWindowKind.classify(seconds: 604_800) == .weekly)
+        #expect(RateWindowKind.classify(seconds: 5 * 86_400) == .weekly)
+        #expect(RateWindowKind.classify(seconds: 43_200) == .other)
+        #expect(RateWindowKind.classify(seconds: 0) == .other)
+        #expect(RateWindowKind.classify(seconds: -1) == .other)
+        #expect(RateWindowKind.classify(seconds: 10 * 86_400) == .weekly)
     }
 
     @Test("a monthly or yearly window is not a week")
     func longWindowsAreNotWeekly() {
-        #expect(CodexWindowKind.classify(seconds: 30 * 86_400) == .other)
-        #expect(CodexWindowKind.classify(seconds: 365 * 86_400) == .other)
-        #expect(CodexWindowKind.other.label(for: 30 * 86_400) == "30d")
-        #expect(CodexWindowKind.other.heroLabel(for: 365 * 86_400) == "365d")
+        #expect(RateWindowKind.classify(seconds: 30 * 86_400) == .other)
+        #expect(RateWindowKind.classify(seconds: 365 * 86_400) == .other)
+        #expect(RateWindowKind.other.label(for: 30 * 86_400) == "30d")
+        #expect(RateWindowKind.other.heroLabel(for: 365 * 86_400) == "365d")
     }
 
     @Test("a 30-day window next to a session one stays out of the weekly slot")
@@ -60,12 +60,12 @@ struct CodexWindowKindTests {
 
     @Test("labels are derived from the actual duration")
     func labels() {
-        #expect(CodexWindowKind.session.label(for: 18_000) == "5h")
-        #expect(CodexWindowKind.other.label(for: 43_200) == "12h")
-        #expect(CodexWindowKind.other.label(for: 3 * 86_400) == "3d")
-        #expect(CodexWindowKind.other.label(for: 900) == "15min")
+        #expect(RateWindowKind.session.label(for: 18_000) == "5h")
+        #expect(RateWindowKind.other.label(for: 43_200) == "12h")
+        #expect(RateWindowKind.other.label(for: 3 * 86_400) == "3d")
+        #expect(RateWindowKind.other.label(for: 900) == "15min")
         // Weekly is a word, not a duration, in every language.
-        #expect(!CodexWindowKind.weekly.label(for: 604_800).isEmpty)
+        #expect(!RateWindowKind.weekly.label(for: 604_800).isEmpty)
     }
 
     // MARK: - Idle detection

@@ -29,6 +29,8 @@ struct ProvidersSectionView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -39,6 +41,9 @@ struct ProvidersSectionView: View {
     @State private var codexResult: ConnectionTestResult?
     @State private var isResettingClaude = false
     @State private var isResettingCodex = false
+    @State private var isTestingMuse = false
+    @State private var isResettingMuse = false
+    @State private var museResult: ConnectionTestResult?
     @State private var showsAddAccount = false
 
     var body: some View {
@@ -85,6 +90,25 @@ struct ProvidersSectionView: View {
                         codexActions
                     }
                     resultLine(codexResult?.message, success: codexResult?.success ?? false)
+                }
+
+                // Only where Muse is installed or already tracked: a card
+                // asking everyone else to install a tool they never mentioned
+                // would be noise.
+                if showsCodex, museStore.isInstalled || settingsStore.museEnabled {
+                    ProviderCard(
+                        provider: .muse,
+                        name: "Meta Muse",
+                        isEnabled: settingsStore.museEnabled,
+                        isLive: settingsStore.museEnabled && museStore.authState.isTrackable
+                            && museStore.errorState == .none,
+                        status: museStore.connectionStatus,
+                        lockedReason: lockedReason(for: .muse),
+                        enabled: $settingsStore.museEnabled
+                    ) {
+                        museActions
+                    }
+                    resultLine(museResult?.message, success: museResult?.success ?? false)
                 }
 
                 // App-level, not provider-level: it reports on the whole
@@ -198,6 +222,13 @@ struct ProvidersSectionView: View {
         HStack(spacing: 6) {
             resetButton(isRunning: isResettingCodex, action: resetCodex)
             checkButton(isRunning: isTestingCodex, action: testCodex)
+        }
+    }
+
+    private var museActions: some View {
+        HStack(spacing: 6) {
+            resetButton(isRunning: isResettingMuse, action: resetMuse)
+            checkButton(isRunning: isTestingMuse, action: testMuse)
         }
     }
 
@@ -332,6 +363,29 @@ struct ProvidersSectionView: View {
             codexStore.handleAuthChange()
             codexResult = await codexStore.testConnection()
             isTestingCodex = false
+        }
+    }
+
+    private func resetMuse() {
+        isResettingMuse = true
+        museResult = nil
+        Task {
+            let result = await museStore.resetConnection(thresholds: themeStore.thresholds)
+            isResettingMuse = false
+            museResult = result.success
+                ? ConnectionTestResult(success: true, message: String(localized: "settings.providers.reset.done"))
+                : result
+        }
+    }
+
+    private func testMuse() {
+        isTestingMuse = true
+        museResult = nil
+        Task {
+            museStore.handleAuthChange()
+            museResult = await museStore.testConnection()
+            await museStore.refresh(thresholds: themeStore.thresholds, force: true)
+            isTestingMuse = false
         }
     }
 }

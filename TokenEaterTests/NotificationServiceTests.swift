@@ -27,8 +27,8 @@ struct NotificationServiceTests {
         )
     }
 
-    private func window(kind: CodexWindowKind, pct: Int) -> CodexWindowSnapshot {
-        CodexWindowSnapshot(
+    private func window(kind: RateWindowKind, pct: Int) -> RateWindowSnapshot {
+        RateWindowSnapshot(
             kind: kind,
             pct: pct,
             utilization: Double(pct),
@@ -236,7 +236,7 @@ struct NotificationServiceTests {
         #expect(center.removedIDs.contains("reminder_session"))
 
         var codexToggles = toggles(claudeEnabled: false)
-        codexToggles.codex = CodexNotificationToggles()
+        codexToggles.codex = WindowProviderNotificationToggles()
         state.levels["lastLevel_codexSession"] = UsageLevel.orange.rawValue
         service.evaluateCodex(
             windows: [window(kind: .session, pct: 96)],

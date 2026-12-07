@@ -10,29 +10,31 @@ import SwiftUI
 struct PopoverElementCellView: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
 
     let element: PopoverElement
 
     var body: some View {
         switch element.style {
         case .gaugeRing:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, windows: windowStores) {
                 GaugeRingCell(snapshot: snapshot, width: element.effectiveWidth, showReset: element.options.showReset)
             }
         case .chip:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, windows: windowStores) {
                 ChipCell(snapshot: snapshot, width: element.effectiveWidth, showReset: element.options.showReset)
             }
         case .arc:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, windows: windowStores) {
                 ArcCell(snapshot: snapshot, content: element.options.content)
             }
         case .bigText:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, windows: windowStores) {
                 BigTextCell(snapshot: snapshot, width: element.effectiveWidth, content: element.options.content)
             }
         case .paceBar:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, windows: windowStores) {
                 PopoverPacingRow(
                     label: paceLabel,
                     pacing: pacing,
@@ -46,13 +48,13 @@ struct PopoverElementCellView: View {
                 PaceIdleRow(label: paceLabel, provider: element.kind.provider)
             }
         case .paceTile:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, windows: windowStores) {
                 PaceTileCell(label: paceShortLabel, provider: element.kind.provider, pacing: pacing)
             } else {
                 PaceIdleCardCell(label: paceShortLabel, provider: element.kind.provider, verticalPadding: 10)
             }
         case .paceText:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, windows: windowStores) {
                 PaceTextCell(label: paceShortLabel, provider: element.kind.provider, pacing: pacing)
             } else {
                 PaceIdleCardCell(label: paceShortLabel, provider: element.kind.provider, verticalPadding: 8)
@@ -691,6 +693,8 @@ private struct PopoverQuitButtonCell: View {
 private struct PlanBadgeCell: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -725,6 +729,10 @@ private struct PlanBadgeCell: View {
                             if codexStore.planType != .unknown {
                                 badge(provider, codexStore.planType.displayLabel,
                                       codexStore.planType.badgeColor)
+                            }
+                        case .muse:
+                            if let plan = museStore.planLabel {
+                                badge(provider, plan, MuseUsageStore.badgeTint)
                             }
                         }
                     }
@@ -781,6 +789,14 @@ private struct PlanBadgeCell: View {
                 }
                 .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
                 .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
+            }
+            if visible.contains(.muse), let plan = museStore.planLabel {
+                HStack(spacing: 3) {
+                    ProviderGlyph(provider: .muse, size: 7)
+                    if showsPlans { Text(plan) }
+                }
+                .modifier(PlanCapsule(tint: MuseUsageStore.badgeTint))
+                .help(ProviderMode.muse.localizedLabel + " · " + plan)
             }
         }
         .fixedSize()

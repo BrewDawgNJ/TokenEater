@@ -73,6 +73,8 @@ private enum Surface: String {
     case fable
     case codexSession
     case codexWeekly
+    case museSession
+    case museWeekly
 
     /// Which provider the alert is about. It goes in the banner subtitle and
     /// in the thread identifier, so macOS groups each provider's alerts
@@ -80,6 +82,7 @@ private enum Surface: String {
     var provider: MetricProvider {
         switch self {
         case .codexSession, .codexWeekly: return .codex
+        case .museSession, .museWeekly: return .muse
         case .fiveHour, .weekly, .sonnet, .fable: return .claude
         }
     }
@@ -94,8 +97,8 @@ private enum Surface: String {
     /// strings to translate.
     var bodyFamily: String {
         switch self {
-        case .fiveHour, .codexSession: return "fivehour"
-        case .weekly, .codexWeekly: return "weekly"
+        case .fiveHour, .codexSession, .museSession: return "fivehour"
+        case .weekly, .codexWeekly, .museWeekly: return "weekly"
         case .sonnet: return "sonnet"
         case .fable: return "fable"
         }
@@ -111,16 +114,19 @@ private enum Surface: String {
     /// Windows shorter than a day render a countdown ("2h 15min left"); longer
     /// ones render a weekday and time.
     var usesCountdownBody: Bool {
-        self == .fiveHour || self == .codexSession
+        self == .fiveHour || self == .codexSession || self == .museSession
     }
 
-    init?(codexKind: CodexWindowKind) {
-        switch codexKind {
-        case .session: self = .codexSession
-        case .weekly: self = .codexWeekly
-        // An unfamiliar window has no copy written for it, so it is tracked on
-        // the dashboard but never notified about.
-        case .other: return nil
+    /// The surface of a window-based provider's window. Nil for Claude, whose
+    /// buckets are not windows, and for an unfamiliar window, which has no copy
+    /// written for it: it is tracked on the dashboard but never notified about.
+    init?(provider: MetricProvider, kind: RateWindowKind) {
+        switch (provider, kind) {
+        case (.codex, .session): self = .codexSession
+        case (.codex, .weekly): self = .codexWeekly
+        case (.muse, .session): self = .museSession
+        case (.muse, .weekly): self = .museWeekly
+        case (_, .other), (.claude, _): return nil
         }
     }
 }
@@ -454,43 +460,72 @@ final class NotificationService: NotificationServiceProtocol {
         }
     }
 
-    // MARK: - Codex
+    // MARK: - Window-based providers (Codex, Muse)
 
-    private static let codexReminderIdentifiers = ["reminder_codex_session", "reminder_codex_weekly"]
+    func evaluateCodex(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        evaluateWindows(.codex, windows: windows, toggles: toggles)
+    }
 
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles) {
-        guard toggles.masterEnabled, toggles.codex.enabled else {
-            cancelCodexReminders()
+    func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        evaluateWindows(.muse, windows: windows, toggles: toggles)
+    }
+
+    func cancelCodexReminders() { cancelReminders(.codex) }
+
+    func cancelMuseReminders() { cancelReminders(.muse) }
+
+    /// Codex's reminder identifiers predate Muse and stay byte for byte, so a
+    /// reminder scheduled by an older build is still found and replaced.
+    private static func reminderIdentifier(_ provider: MetricProvider, _ kind: RateWindowKind) -> String {
+        "reminder_\(provider.rawValue)_\(kind == .session ? "session" : "weekly")"
+    }
+
+    private func cancelReminders(_ provider: MetricProvider) {
+        center.removePending(identifiers: [
+            Self.reminderIdentifier(provider, .session),
+            Self.reminderIdentifier(provider, .weekly),
+        ])
+    }
+
+    /// One call per successful refresh of a window-based provider: rollover
+    /// alerts, threshold escalations, pacing transitions and reset reminders.
+    /// Claude is not a window-based provider and never comes through here.
+    private func evaluateWindows(_ provider: MetricProvider, windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        guard let switches = toggles.windowToggles(for: provider),
+              toggles.masterEnabled, switches.enabled else {
+            cancelReminders(provider)
             return
         }
 
         let session = windows.first { $0.kind == .session }
         let weekly = windows.first { $0.kind == .weekly }
+        let sessionSurface = Surface(provider: provider, kind: .session)
+        let weeklySurface = Surface(provider: provider, kind: .weekly)
 
         // The rollover alert runs before the level machine so a reset is
         // announced as "quota is back", not as a level dip. They keep separate
         // state keys, so the order is a readability choice, not a dependency.
-        if toggles.codex.windowReset {
+        if switches.windowReset {
             for window in windows {
-                checkCodexWindowReset(window)
+                checkWindowReset(window, provider: provider)
             }
         }
 
-        if let session, toggles.codex.trackSession {
-            checkSurface(.codexSession, snapshot: session.metricSnapshot, pacing: session.pacing?.zone, toggles: toggles, allowsRecovery: false)
+        if let session, let sessionSurface, switches.trackSession {
+            checkSurface(sessionSurface, snapshot: session.metricSnapshot, pacing: session.pacing?.zone, toggles: toggles, allowsRecovery: false)
         }
-        if let weekly, toggles.codex.trackWeekly {
-            checkSurface(.codexWeekly, snapshot: weekly.metricSnapshot, pacing: weekly.pacing?.zone, toggles: toggles, allowsRecovery: false)
-        }
-
-        if let zone = session?.pacing?.zone {
-            checkPacingTransition(zone, surface: .codexSession, toggles: toggles)
-        }
-        if let zone = weekly?.pacing?.zone {
-            checkPacingTransition(zone, surface: .codexWeekly, toggles: toggles)
+        if let weekly, let weeklySurface, switches.trackWeekly {
+            checkSurface(weeklySurface, snapshot: weekly.metricSnapshot, pacing: weekly.pacing?.zone, toggles: toggles, allowsRecovery: false)
         }
 
-        scheduleCodexResetReminders(session: session, weekly: weekly, toggles: toggles)
+        if let zone = session?.pacing?.zone, let sessionSurface {
+            checkPacingTransition(zone, surface: sessionSurface, toggles: toggles)
+        }
+        if let zone = weekly?.pacing?.zone, let weeklySurface {
+            checkPacingTransition(zone, surface: weeklySurface, toggles: toggles)
+        }
+
+        scheduleResetReminders(provider, session: session, weekly: weekly, switches: switches, toggles: toggles)
     }
 
     func notifyCodexTokenExpired(toggles: NotificationToggles) {
@@ -507,19 +542,26 @@ final class NotificationService: NotificationServiceProtocol {
         send(id: "codex_token_expired", content: content)
     }
 
-    func cancelCodexReminders() {
-        center.removePending(identifiers: Self.codexReminderIdentifiers)
+    /// The Muse CLI went from logged in to logged out. `MuseUsageStore` only
+    /// calls this on that transition, so it needs no de-dupe clock of its own.
+    func notifyMuseLoginNeeded(toggles: NotificationToggles) {
+        guard toggles.masterEnabled, toggles.muse.enabled, toggles.muse.tokenExpired else { return }
+        let content = content(for: .muse)
+        content.title = String(localized: "notif.title.muse.login")
+        content.body = String(localized: "notif.body.muse.login")
+        send(id: "muse_login_needed", content: content)
     }
 
     /// Fires once when a window genuinely rolls over. The decision itself lives
     /// in `CodexResetDetector`; this only persists the two observations it
     /// compares. Its state keys are separate from `checkSurface`'s so the two
-    /// state machines cannot consume each other's baseline.
-    private func checkCodexWindowReset(_ window: CodexWindowSnapshot) {
-        guard let surface = Surface(codexKind: window.kind), let resetDate = window.resetDate else { return }
+    /// state machines cannot consume each other's baseline. Codex keeps its
+    /// historical keys (`codexResetAt_codexSession`, ...).
+    private func checkWindowReset(_ window: RateWindowSnapshot, provider: MetricProvider) {
+        guard let surface = Surface(provider: provider, kind: window.kind), let resetDate = window.resetDate else { return }
 
-        let resetKey = "codexResetAt_\(surface.rawValue)"
-        let utilizationKey = "codexUtilization_\(surface.rawValue)"
+        let resetKey = "\(provider.rawValue)ResetAt_\(surface.rawValue)"
+        let utilizationKey = "\(provider.rawValue)Utilization_\(surface.rawValue)"
 
         let previous = state.lastResetsAt(forKey: resetKey).map {
             CodexResetDetector.Observation(usedPercent: state.lastUtilization(forKey: utilizationKey) ?? 0, resetAt: $0)
@@ -544,43 +586,45 @@ final class NotificationService: NotificationServiceProtocol {
         } else {
             content.body = String(format: NSLocalizedString(bodyKey, comment: ""), NotificationBodyFormatter.formatDateTime(resetDate))
         }
-        send(id: "codex_reset_\(surface.rawValue)", content: content)
+        send(id: "\(provider.rawValue)_reset_\(surface.rawValue)", content: content)
     }
 
-    /// Reminders reuse the Claude offsets so one setting drives both providers.
+    /// Reminders reuse the Claude offsets so one setting drives every provider.
     /// Idle windows are skipped: their deadline is recomputed as `now + window`
     /// on every poll, so a reminder against it would be rescheduled forever and
     /// never describe a real deadline.
-    private func scheduleCodexResetReminders(
-        session: CodexWindowSnapshot?,
-        weekly: CodexWindowSnapshot?,
+    private func scheduleResetReminders(
+        _ provider: MetricProvider,
+        session: RateWindowSnapshot?,
+        weekly: RateWindowSnapshot?,
+        switches: WindowProviderNotificationToggles,
         toggles: NotificationToggles
     ) {
-        cancelCodexReminders()
+        cancelReminders(provider)
 
-        if toggles.codex.resetReminderSession, let session, !session.isIdle,
+        if switches.resetReminderSession, let session, !session.isIdle,
            let target = session.resetDate?.addingTimeInterval(-Double(toggles.resetReminderSessionOffsetMinutes) * 60),
            target.timeIntervalSinceNow > 0 {
             let duration = formatReminderDuration(minutes: toggles.resetReminderSessionOffsetMinutes)
             schedule(
-                id: "reminder_codex_session",
+                id: Self.reminderIdentifier(provider, .session),
                 title: String(format: NSLocalizedString("notif.title.reminder.session", comment: ""), duration),
                 body: NSLocalizedString("notif.body.reminder.session", comment: ""),
                 fireDate: target,
-                provider: .codex
+                provider: provider
             )
         }
 
-        if toggles.codex.resetReminderWeekly, let weekly, !weekly.isIdle,
+        if switches.resetReminderWeekly, let weekly, !weekly.isIdle,
            let target = weekly.resetDate?.addingTimeInterval(-Double(toggles.resetReminderWeeklyOffsetMinutes) * 60),
            target.timeIntervalSinceNow > 0 {
             let duration = formatReminderDuration(minutes: toggles.resetReminderWeeklyOffsetMinutes)
             schedule(
-                id: "reminder_codex_weekly",
+                id: Self.reminderIdentifier(provider, .weekly),
                 title: String(format: NSLocalizedString("notif.title.reminder.weekly", comment: ""), duration),
                 body: NSLocalizedString("notif.body.reminder.weekly", comment: ""),
                 fireDate: target,
-                provider: .codex
+                provider: provider
             )
         }
     }
@@ -773,7 +817,7 @@ final class NotificationService: NotificationServiceProtocol {
         }
         let resetsAt = snapshot.resetsAt
         switch surface {
-        case .fiveHour, .codexSession:
+        case .fiveHour, .codexSession, .museSession:
             if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                 let countdown = NotificationBodyFormatter.formatCountdown(from: Date(), to: resetsAt)
                 let pacingKey = (level == .orange) ? (pacing?.rawValue.lowercased() ?? "ontrack") : "red"
@@ -785,7 +829,7 @@ final class NotificationService: NotificationServiceProtocol {
             return level == .red
                 ? NSLocalizedString("notif.body.\(surface.bodyFamily).red.fallback", comment: "")
                 : NSLocalizedString("notif.body.\(surface.bodyFamily).orange.fallback", comment: "")
-        case .weekly, .sonnet, .fable, .codexWeekly:
+        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly:
             if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                 let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
                 let key = level == .red
@@ -804,10 +848,10 @@ final class NotificationService: NotificationServiceProtocol {
             return NSLocalizedString("notif.body.\(surface.bodyFamily).green.fallback", comment: "")
         }
         switch surface {
-        case .fiveHour, .codexSession:
+        case .fiveHour, .codexSession, .museSession:
             let time = NotificationBodyFormatter.formatTime(resetsAt)
             return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), time)
-        case .weekly, .sonnet, .fable, .codexWeekly:
+        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly:
             let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
             return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), dateTime)
         }

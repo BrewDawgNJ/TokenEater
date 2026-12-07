@@ -23,7 +23,7 @@ final class CodexUsageStore: ObservableObject {
     @Published var lastUpdate: Date?
 
     /// Session window first, then weekly, then anything unfamiliar.
-    @Published private(set) var windows: [CodexWindowSnapshot] = []
+    @Published private(set) var windows: [RateWindowSnapshot] = []
     @Published private(set) var credits: CodexCredits?
     @Published private(set) var planType: CodexPlanType = .unknown
     @Published private(set) var limitReached: Bool = false
@@ -34,8 +34,8 @@ final class CodexUsageStore: ObservableObject {
 
     // MARK: - Public Properties
 
-    var session: CodexWindowSnapshot? { windows.first { $0.kind == .session } }
-    var weekly: CodexWindowSnapshot? { windows.first { $0.kind == .weekly } }
+    var session: RateWindowSnapshot? { windows.first { $0.kind == .session } }
+    var weekly: RateWindowSnapshot? { windows.first { $0.kind == .weekly } }
 
     var hasError: Bool { errorState != .none }
 

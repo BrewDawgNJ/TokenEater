@@ -8,6 +8,8 @@ import SwiftUI
 struct PopoverSectionView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -411,7 +413,7 @@ struct PopoverSectionView: View {
     /// what an account has.
     private func unavailability(_ element: PopoverElement) -> EditorUnavailability? {
         EditorUnavailability.reason(
-            for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+            for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
         )
     }
 
@@ -627,6 +629,8 @@ private struct LivePopoverPreview: View {
 private struct ElementListEditor: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.
@@ -708,12 +712,12 @@ private struct ElementListEditor: View {
         case .renderedAsWeekly:
             return PopoverMetricResolver.isVisible(
                 element.kind == .sessionPacing ? .weeklyPacing : .weekly,
-                usage: store, codex: codexStore, settings: settingsStore
+                usage: store, windows: windowStores, settings: settingsStore
             )
         case .dropped, .shownBySessionSlot:
             return false
         case .unchanged, nil:
-            return PopoverMetricResolver.isVisible(element.kind, usage: store, codex: codexStore, settings: settingsStore)
+            return PopoverMetricResolver.isVisible(element.kind, usage: store, windows: windowStores, settings: settingsStore)
         }
     }
 
@@ -756,7 +760,7 @@ private struct ElementListEditor: View {
             var weekly = element
             weekly.kind = element.kind == .sessionPacing ? .weeklyPacing : .weekly
             return EditorUnavailability.reason(
-                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
             )
         case .shownBySessionSlot:
             // Its figure draws in the session slot: the neutral note says so.
@@ -765,7 +769,7 @@ private struct ElementListEditor: View {
             return .noSessionWindow(rowStore(element).map(EditorUnavailability.planName(of:)) ?? MetricProvider.claude.displayName)
         case .unchanged, nil:
             return EditorUnavailability.reason(
-                for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
             )
         }
     }

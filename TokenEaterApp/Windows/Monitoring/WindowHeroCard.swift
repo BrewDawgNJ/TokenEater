@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Codex's hero, sized and dressed exactly like Claude's so the two sit as
-/// peers in the glance band.
+/// The hero of a window-based provider (Codex, Muse), sized and dressed
+/// exactly like Claude's so they sit as peers in the glance band.
 ///
 /// It shows the window closest to its cap rather than always the session one:
 /// Codex plans do not all have a 5-hour window, and on a weekly-only plan the
@@ -18,8 +18,8 @@ import SwiftUI
 /// Codex pipeline does not produce. Faking that face would be worse than not
 /// having it; the card is the same size and weight either way, which is what
 /// the symmetry actually rests on.
-struct CodexHeroCard: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
+    @ObservedObject var store: Store
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
 
@@ -33,12 +33,8 @@ struct CodexHeroCard: View {
     /// minutes. Same rule on both sides now, and the fallback still covers
     /// the case the old rule existed for, a Pro plan with no 5-hour window at
     /// all, because shortest-available then simply means weekly.
-    private var window: CodexWindowSnapshot? {
-        if let pinned = settingsStore.heroWindow(for: .codex),
-           let match = codexStore.windows.first(where: { $0.kind.rawValue == pinned }) {
-            return match
-        }
-        return codexStore.windows.min { $0.windowDuration < $1.windowDuration }
+    private var window: RateWindowSnapshot? {
+        WindowHeroCard.heroWindow(of: store, pinned: settingsStore.heroWindow(for: store.provider))
     }
 
     /// A reset instant already in the past is not a countdown. Claude's card
@@ -81,7 +77,7 @@ struct CodexHeroCard: View {
         )
 
         return ProviderHeroFace(
-            provider: .codex,
+            provider: store.provider,
             windowLabel: window.map { $0.kind.heroLabel(for: $0.windowDuration) }
                 ?? String(localized: "codex.hero.noWindow"),
             pct: pct,
@@ -125,6 +121,17 @@ struct CodexHeroCard: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("OpenAI Codex \(window?.label ?? "") \(pct)%"))
+        .accessibilityLabel(Text("\(store.provider.displayName) \(store.provider.toolName) \(window?.label ?? "") \(pct)%"))
+    }
+}
+
+extension WindowHeroCard {
+    /// The window the glance card shows: the pinned one if the plan has it,
+    /// else the shortest. Shared with the dashboard grid, which skips it.
+    static func heroWindow(of store: any WindowedUsageStore, pinned: String?) -> RateWindowSnapshot? {
+        if let pinned, let match = store.windows.first(where: { $0.kind.rawValue == pinned }) {
+            return match
+        }
+        return store.windows.min { $0.windowDuration < $1.windowDuration }
     }
 }

@@ -44,7 +44,7 @@ struct CodexUsageStoreTests {
         return SUT(store: store, repo: repo, tokenProvider: tokenProvider, sharedFile: sharedFile, notif: notif)
     }
 
-    private static func toggles(codex: CodexNotificationToggles = .default) -> NotificationToggles {
+    private static func toggles(codex: WindowProviderNotificationToggles = .default) -> NotificationToggles {
         NotificationToggles(
             masterEnabled: true,
             trackFiveHour: true, trackWeekly: true, trackSonnet: true, trackFable: true,

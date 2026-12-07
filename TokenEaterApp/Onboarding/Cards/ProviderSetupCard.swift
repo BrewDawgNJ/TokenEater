@@ -54,6 +54,7 @@ struct ProviderSetupCard: View {
         // to be mirrored back or progress would not move when one is flicked.
         .onChange(of: settingsStore.claudeEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
         .onChange(of: settingsStore.codexEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
+        .onChange(of: settingsStore.museEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
     }
 
     // MARK: - State
@@ -61,7 +62,11 @@ struct ProviderSetupCard: View {
     private var state: ProviderSetupState { viewModel.setupState(for: provider) }
 
     private var isTracked: Bool {
-        provider == .claude ? settingsStore.claudeEnabled : settingsStore.codexEnabled
+        switch provider {
+        case .claude: return settingsStore.claudeEnabled
+        case .codex: return settingsStore.codexEnabled
+        case .muse: return settingsStore.museEnabled
+        }
     }
 
     /// The last provider standing cannot be turned off. The store allows it so
@@ -72,13 +77,19 @@ struct ProviderSetupCard: View {
     }
 
     private var trackingBinding: Binding<Bool> {
-        provider == .claude ? $settingsStore.claudeEnabled : $settingsStore.codexEnabled
+        switch provider {
+        case .claude: return $settingsStore.claudeEnabled
+        case .codex: return $settingsStore.codexEnabled
+        case .muse: return $settingsStore.museEnabled
+        }
     }
 
     private var sourceLabel: String {
-        String(localized: provider == .claude
-               ? "onboarding.provider.claude.source"
-               : "onboarding.provider.codex.source")
+        switch provider {
+        case .claude: return String(localized: "onboarding.provider.claude.source")
+        case .codex: return String(localized: "onboarding.provider.codex.source")
+        case .muse: return String(localized: "onboarding.provider.muse.source")
+        }
     }
 
     // MARK: - Scene
@@ -196,12 +207,15 @@ struct ProviderSetupCard: View {
             case .claude: keyScene
             case .codex:  commandScene(command: "codex login",
                                        caption: "onboarding.provider.codex.signin.scene")
+            case .muse:   commandScene(command: "muse login",
+                                       caption: "onboarding.provider.muse.signin.scene")
             }
 
         case .ready:
             switch provider {
             case .claude: terminalPreview.padding(10)
             case .codex:  loginScene.padding(10)
+            case .muse:   loginScene.padding(10)
             }
 
         case .failed(let message):
@@ -308,10 +322,10 @@ struct ProviderSetupCard: View {
 
     private var loginScene: some View {
         HStack(spacing: 11) {
-            ProviderGlyph(provider: .codex, size: 22)
+            ProviderGlyph(provider: provider, size: 22)
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text("codex.status.connected")
+                Text(provider == .muse ? "muse.status.connected" : "codex.status.connected")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 Text(accountLine)
@@ -337,6 +351,9 @@ struct ProviderSetupCard: View {
     }
 
     private var accountLine: String {
+        // Muse's tier is only known once the CLI answered, which onboarding
+        // deliberately does not wait for.
+        if provider == .muse { return String(localized: "onboarding.provider.muse.ready") }
         var parts: [String] = []
         let plan = viewModel.codexStatus.planType
         if plan != .unknown { parts.append(plan.displayLabel) }
@@ -398,6 +415,10 @@ struct ProviderSetupCard: View {
             return ["onboarding.provider.codex.notfound.step1",
                     "onboarding.provider.codex.notfound.step2",
                     "onboarding.provider.codex.notfound.step3"]
+        case .muse:
+            return ["onboarding.provider.muse.notfound.step1",
+                    "onboarding.provider.muse.notfound.step2",
+                    "onboarding.provider.muse.notfound.step3"]
         }
     }
 
@@ -439,7 +460,7 @@ struct ProviderSetupCard: View {
                     label: String(localized: "onboarding.card.connect.authorize"),
                     isProminent: true
                 ) { viewModel.connect() }
-            case .codex:
+            case .codex, .muse:
                 OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
             }
 
@@ -459,9 +480,11 @@ struct ProviderSetupCard: View {
         case .checking:
             return String(localized: "onboarding.card.claudecode.status.checking")
         case .notInstalled:
-            return provider == .claude
-                ? String(localized: "onboarding.card.claudecode.status.notfound")
-                : String(localized: "codex.status.notInstalled")
+            switch provider {
+            case .claude: return String(localized: "onboarding.card.claudecode.status.notfound")
+            case .codex: return String(localized: "codex.status.notInstalled")
+            case .muse: return String(localized: "muse.status.notInstalled")
+            }
         case .needsAction:
             switch provider {
             case .claude:
@@ -470,15 +493,21 @@ struct ProviderSetupCard: View {
                 return viewModel.codexStatus == .apiKeyOnly
                     ? String(localized: "codex.status.apiKey")
                     : String(localized: "codex.status.noCredentials")
+            case .muse:
+                return String(localized: "muse.status.notLoggedIn")
             }
         case .ready:
-            return provider == .claude
-                ? String(localized: "onboarding.provider.claude.status.ready")
-                : String(localized: "codex.status.connected")
+            switch provider {
+            case .claude: return String(localized: "onboarding.provider.claude.status.ready")
+            case .codex: return String(localized: "codex.status.connected")
+            case .muse: return String(localized: "muse.status.connected")
+            }
         case .failed:
-            return provider == .claude
-                ? String(localized: "onboarding.card.connect.status.failed")
-                : String(localized: "codex.status.expired")
+            switch provider {
+            case .claude: return String(localized: "onboarding.card.connect.status.failed")
+            case .codex: return String(localized: "codex.status.expired")
+            case .muse: return String(localized: "muse.error.generic")
+            }
         }
     }
 
@@ -499,6 +528,7 @@ struct ProviderSetupCard: View {
         switch provider {
         case .claude: viewModel.checkClaudeCode()
         case .codex:  viewModel.checkCodex()
+        case .muse:   viewModel.checkMuse()
         }
         viewModel.syncTracking(from: settingsStore)
     }

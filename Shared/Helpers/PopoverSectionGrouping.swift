@@ -13,12 +13,14 @@ enum PopoverSectionGrouping {
     enum Key: Hashable {
         case claude(AccountID)
         case codex
+        case muse
         case neutral
 
         var id: String {
             switch self {
             case .claude(let account): return "claude." + account.rawValue
             case .codex: return "codex"
+            case .muse: return "muse"
             case .neutral: return "neutral"
             }
         }
@@ -61,6 +63,8 @@ enum PopoverSectionGrouping {
                 key = .claude(account)
             case .codex:
                 key = .codex
+            case .muse:
+                key = .muse
             case nil:
                 key = .neutral
             }
@@ -107,6 +111,7 @@ enum PopoverSectionGrouping {
             switch section {
             case .claude(let account): rank[.claude(account)] = index
             case .codex: rank[.codex] = index
+            case .muse: rank[.muse] = index
             }
         }
         var result: [Run] = []

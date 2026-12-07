@@ -287,7 +287,7 @@ struct HistoryView: View {
         switch settingsStore.activeProviderMode {
         case .claude:
             target = accounts.count >= 2 ? settingsStore.focusedClaudeAccount : nil
-        case .codex:
+        case .codex, .muse:
             target = nil
         case .all:
             if !modeChanged, let current = store.accountFilter,
@@ -1405,8 +1405,13 @@ struct HistoryView: View {
         case .sonnet: return Color(hex: "#5BC489")
         case .haiku:  return Color(hex: "#4FB7B0")
         default:
-            guard family.isCodex else { return Color(hex: "#9B8BD9") }
-            let palette = ["#6AAEF5", "#B695F5", "#55C8D9", "#E58FAD", "#80A8E8"]
+            let palette: [String]
+            switch family.provider {
+            case .claude: return Color(hex: "#9B8BD9")
+            case .codex: palette = ["#6AAEF5", "#B695F5", "#55C8D9", "#E58FAD", "#80A8E8"]
+            // Meta blues and teals, apart from Codex's violets.
+            case .muse: palette = ["#3D8BFF", "#2EC4B6", "#5AA9E6", "#7FD1F2", "#4C6EF5"]
+            }
             let hash = family.rawValue.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }
             return Color(hex: palette[Int(hash % UInt64(palette.count))])
         }

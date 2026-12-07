@@ -1,7 +1,8 @@
 import Testing
 import Foundation
 
-private let settingsKeys = ["overlayEnabled", "hasCompletedOnboarding", "claudeEnabled", "codexEnabled"]
+private let settingsKeys = ["overlayEnabled", "hasCompletedOnboarding", "claudeEnabled", "codexEnabled",
+                            "museEnabled", "seededProvider.muse"]
 
 private func cleanDefaults() {
     for key in settingsKeys {
@@ -17,14 +18,16 @@ struct OnboardingViewModelTests {
         tokenProvider: TokenProviderProtocol = MockTokenProvider(),
         repository: UsageRepositoryProtocol = MockUsageRepository(),
         notificationService: NotificationServiceProtocol = MockNotificationService(),
-        codexAuthStateProvider: @escaping () -> CodexAuthState = { .notInstalled }
+        codexAuthStateProvider: @escaping () -> CodexAuthState = { .notInstalled },
+        museProbe: @escaping () -> MuseSetupStatus = { .notInstalled }
     ) -> OnboardingViewModel {
         cleanDefaults()
         return OnboardingViewModel(
             tokenProvider: tokenProvider,
             repository: repository,
             notificationService: notificationService,
-            codexAuthStateProvider: codexAuthStateProvider
+            codexAuthStateProvider: codexAuthStateProvider,
+            museProbe: museProbe
         )
     }
 

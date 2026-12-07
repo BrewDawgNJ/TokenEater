@@ -148,7 +148,7 @@ struct CodexRateLimit: Codable, Equatable {
 
     /// Both windows in payload order, dropping the ones the plan doesn't have.
     /// Order is NOT semantic: on a weekly-only plan the primary window IS the
-    /// weekly one (see `CodexWindowKind`).
+    /// weekly one (see `RateWindowKind`).
     var windows: [CodexRateWindow] {
         [primaryWindow, secondaryWindow].compactMap { $0 }
     }
@@ -192,7 +192,7 @@ struct CodexRateWindow: Codable, Equatable {
         return Date(timeIntervalSince1970: TimeInterval(resetAt))
     }
 
-    var kind: CodexWindowKind { .classify(seconds: limitWindowSeconds) }
+    var kind: RateWindowKind { .classify(seconds: limitWindowSeconds) }
 
     /// Whole-number percentage for the UI.
     var pct: Int { Int(usedPercent.rounded()) }

@@ -11,9 +11,9 @@ import SwiftUI
 ///
 /// One construction, not two logos: a 24-unit grid, a 9.6-unit outer radius, a
 /// 2-unit stroke, round joins. What separates the providers is the order of
-/// symmetry, eight for Claude's burst and six for OpenAI's rosette. A third
-/// provider is another order on the same grid rather than a new asset to
-/// negotiate.
+/// symmetry, eight for Claude's burst, six for OpenAI's rosette and two for
+/// Meta's loop. A further provider is another order on the same grid rather
+/// than a new asset to negotiate.
 ///
 /// Strokes rather than fills on purpose: these render small, and a filled
 /// shape at 12 points loses its interior detail while a stroked one thins
@@ -35,6 +35,9 @@ struct ProviderGlyph: View {
             case .codex:
                 RosetteGlyph()
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
+            case .muse:
+                LemniscateGlyph()
+                    .stroke(style: StrokeStyle(lineWidth: lineWidth(2.0, floor: 1.1), lineCap: .round, lineJoin: .round))
             }
         }
         .frame(width: size, height: size)
@@ -88,6 +91,33 @@ struct RosetteGlyph: Shape {
                 .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
             path.addPath(Path(ellipseIn: bounds).applying(rotation))
         }
+        return path
+    }
+}
+
+/// Meta: a lemniscate, two-fold symmetry. Like the asterisk, an infinity sign
+/// belongs to mathematics rather than to a company; it keeps the one loop of
+/// the official mark that is recognisable and none of its perspective or
+/// weight, which are the parts that would read as a redraw.
+struct LemniscateGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 24
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        // Lemniscate of Bernoulli, half-width a = 9.6 units (the shared outer
+        // radius), sampled finely enough to stay smooth at 12 points.
+        let a = 9.6 * unit
+        var path = Path()
+        let steps = 96
+        for step in 0...steps {
+            let t = Double(step) / Double(steps) * 2 * .pi
+            let denominator = 1 + sin(t) * sin(t)
+            let point = CGPoint(
+                x: centre.x + a * cos(t) / denominator,
+                y: centre.y + a * sin(t) * cos(t) / denominator
+            )
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
         return path
     }
 }

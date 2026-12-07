@@ -140,6 +140,8 @@ private struct StudioPopoverThumbnail: View {
 private struct StudioMenuBarThumbnail: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
@@ -153,7 +155,7 @@ private struct StudioMenuBarThumbnail: View {
             theme: themeStore,
             settings: settingsStore,
             vendor: vendorStatusStore,
-            codex: codexStore,
+            windows: windowStores,
             accounts: accountsStore
         )
         // Same RenderData as the real status item -> `render(_:)` is the

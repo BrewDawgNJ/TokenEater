@@ -10,13 +10,13 @@ extension MenuBarRenderer.RenderData {
         theme: ThemeStore,
         settings: SettingsStore,
         vendor: VendorStatusStore,
-        codex: CodexUsageStore,
+        windows: WindowProviderStores,
         accounts: AccountsStore? = nil
     ) -> MenuBarRenderer.RenderData {
         /// A window the plan does not have, or a provider that is switched
         /// off, resolves to nil and its segments disappear from the bar.
-        func codexSegment(_ wanted: CodexWindowKind) -> MenuBarRenderer.CodexSegmentData? {
-            guard codex.isEnabled, let window = codex.windows.first(where: { $0.kind == wanted }) else { return nil }
+        func windowSegment(_ provider: MetricProvider, _ wanted: RateWindowKind) -> MenuBarRenderer.CodexSegmentData? {
+            guard let window = windows.window(provider, wanted) else { return nil }
             return MenuBarRenderer.CodexSegmentData(
                 pct: window.pct,
                 resetDate: window.resetDate,
@@ -69,10 +69,12 @@ extension MenuBarRenderer.RenderData {
             hasExtraCredits: usage.hasExtraCredits,
             extraCreditsUncappedSpend: usage.extraCreditsUncappedSpend,
             extraCreditsUncappedHasSpend: usage.extraCreditsUncappedHasSpend,
-            codexSession: codexSegment(.session),
-            codexWeekly: codexSegment(.weekly),
+            codexSession: windowSegment(.codex, .session),
+            codexWeekly: windowSegment(.codex, .weekly),
             visibleProviders: Set(settings.activeProviders.filter { settings.activeProviderMode.shows($0) })
         )
+        data.museSession = windowSegment(.muse, .session)
+        data.museWeekly = windowSegment(.muse, .weekly)
         data.hasNumbers = usage.lastUsage != nil
         data.showsLastNumbers = usage.lastNumbersDate != nil
         data.hasSessionWindow = usage.hasSessionWindow
@@ -83,7 +85,7 @@ extension MenuBarRenderer.RenderData {
             for id in accounts.activeAccountIDs where !id.isMain {
                 guard let store = accounts.usageStore(for: id) else { continue }
                 data.accountData[id.rawValue] = .live(
-                    usage: store, theme: theme, settings: settings, vendor: vendor, codex: codex
+                    usage: store, theme: theme, settings: settings, vendor: vendor, windows: windows
                 )
             }
             // Claude mode shows the focused account: its segments carry no
@@ -130,10 +132,10 @@ extension MenuBarRenderer.RenderData {
         theme: ThemeStore,
         settings: SettingsStore,
         vendor: VendorStatusStore,
-        codex: CodexUsageStore,
+        windows: WindowProviderStores,
         accounts: AccountsStore
     ) -> (before: MenuBarRenderer.RenderData, after: MenuBarRenderer.RenderData) {
-        var before = live(usage: usage, theme: theme, settings: settings, vendor: vendor, codex: codex, accounts: accounts)
+        var before = live(usage: usage, theme: theme, settings: settings, vendor: vendor, windows: windows, accounts: accounts)
         let allLayout = settings.allModeMenuBarComposition
         before.composition = allLayout
         before.visibleProviders = Set(settings.activeProviders)

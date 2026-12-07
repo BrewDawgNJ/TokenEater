@@ -19,6 +19,8 @@ final class StatusBarController: NSObject {
     private var countdownCancellable: AnyCancellable?
 
     private let codexStore: CodexUsageStore
+    private let museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     private let usageStore: UsageStore
     private let themeStore: ThemeStore
     private let settingsStore: SettingsStore
@@ -31,6 +33,7 @@ final class StatusBarController: NSObject {
     init(
         usageStore: UsageStore,
         codexStore: CodexUsageStore,
+        museStore: MuseUsageStore,
         themeStore: ThemeStore,
         settingsStore: SettingsStore,
         updateStore: UpdateStore,
@@ -40,6 +43,7 @@ final class StatusBarController: NSObject {
         tokenFileMonitor: TokenFileMonitorProtocol = TokenFileMonitor()
     ) {
         self.codexStore = codexStore
+        self.museStore = museStore
         self.usageStore = usageStore
         self.themeStore = themeStore
         self.settingsStore = settingsStore
@@ -133,6 +137,7 @@ final class StatusBarController: NSObject {
         let popoverView = MenuBarPopoverView()
             .environmentObject(usageStore)
             .environmentObject(codexStore)
+            .environmentObject(museStore)
             .environmentObject(themeStore)
             .environmentObject(settingsStore)
             .environmentObject(updateStore)
@@ -165,6 +170,9 @@ final class StatusBarController: NSObject {
             settingsStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             vendorStatusStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             accountsStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            // The window-based providers' segments repaint with their stores.
+            codexStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            museStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             accountStores
         )
         .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
@@ -178,6 +186,7 @@ final class StatusBarController: NSObject {
             .sink { [weak self] _ in
                 guard let self else { return }
                 self.codexStore.refreshResetCountdown()
+                self.museStore.refreshResetCountdown()
                 guard self.settingsStore.menuBarComposition.visibleSegments.contains(where: { $0.kind == .sessionReset }) else { return }
                 self.forEachClaudeStore { $0.refreshResetCountdown() }
             }
@@ -188,6 +197,8 @@ final class StatusBarController: NSObject {
             .sink { [weak self] newMargin in
                 self?.codexStore.pacingMargin = newMargin
                 self?.codexStore.recalculatePacing()
+                self?.museStore.pacingMargin = newMargin
+                self?.museStore.recalculatePacing()
                 self?.forEachClaudeStore { store in
                     store.pacingMargin = newMargin
                     store.recalculatePacing()
@@ -212,6 +223,8 @@ final class StatusBarController: NSObject {
             guard let self else { return }
             self.codexStore.pacingSchedule = self.settingsStore.pacingSchedule
             self.codexStore.recalculatePacing()
+            self.museStore.pacingSchedule = self.settingsStore.pacingSchedule
+            self.museStore.recalculatePacing()
             let schedule = self.settingsStore.pacingSchedule
             self.forEachClaudeStore { store in
                 store.pacingSchedule = schedule
@@ -227,6 +240,8 @@ final class StatusBarController: NSObject {
                 self?.forEachClaudeStore { $0.refreshIntervalSeconds = TimeInterval(newInterval) }
                 self?.codexStore.refreshIntervalSeconds = TimeInterval(newInterval)
                 self?.codexStore.startAutoRefresh()
+                self?.museStore.refreshIntervalSeconds = TimeInterval(newInterval)
+                self?.museStore.startAutoRefresh()
             }
             .store(in: &cancellables)
 
@@ -259,6 +274,16 @@ final class StatusBarController: NSObject {
             }
             .store(in: &cancellables)
 
+        settingsStore.$museEnabled
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] enabled in
+                guard let self, self.settingsStore.hasCompletedOnboarding else { return }
+                self.museStore.setEnabled(enabled, thresholds: self.themeStore.thresholds)
+            }
+            .store(in: &cancellables)
+
         Publishers.MergeMany(
             settingsStore.$proxyEnabled.map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$proxyHost.map { _ in () }.eraseToAnyPublisher(),
@@ -275,7 +300,10 @@ final class StatusBarController: NSObject {
 
         settingsStore.notification.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.codexStore.refreshNotificationSettings() }
+            .sink { [weak self] _ in
+                self?.codexStore.refreshNotificationSettings()
+                self?.museStore.refreshNotificationSettings()
+            }
             .store(in: &cancellables)
 
         settingsStore.$statusPollInterval
@@ -374,6 +402,11 @@ final class StatusBarController: NSObject {
         codexStore.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
         codexStore.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
         codexStore.setEnabled(settingsStore.codexEnabled, thresholds: themeStore.thresholds)
+        museStore.pacingMargin = settingsStore.pacingMargin
+        museStore.pacingSchedule = settingsStore.pacingSchedule
+        museStore.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
+        museStore.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
+        museStore.setEnabled(settingsStore.museEnabled, thresholds: themeStore.thresholds)
         usageStore.proxyConfig = settingsStore.proxyConfig
         usageStore.pacingMargin = settingsStore.pacingMargin
         usageStore.pacingSchedule = settingsStore.pacingSchedule
@@ -434,7 +467,8 @@ final class StatusBarController: NSObject {
             Task { @MainActor in
                 async let claude: Void = self.usageStore.refreshIfStale()
                 async let codex: Void = self.codexStore.refreshIfStale()
-                _ = await (claude, codex)
+                async let muse: Void = self.museStore.refreshIfStale()
+                _ = await (claude, codex, muse)
                 guard self.settingsStore.claudeEnabled else { return }
                 for id in self.accountsStore.activeAccountIDs where !id.isMain {
                     await self.accountsStore.usageStore(for: id)?.refreshIfStale()
@@ -518,7 +552,8 @@ final class StatusBarController: NSObject {
             thresholds: themeStore.thresholds,
             vendorDegraded: settingsStore.notifVendorDegraded,
             vendorRestored: settingsStore.notifVendorRestored,
-            codex: settingsStore.notification.codexToggles
+            codex: settingsStore.notification.codexToggles,
+            muse: settingsStore.notification.museToggles
         )
     }
 
@@ -584,7 +619,7 @@ final class StatusBarController: NSObject {
         }
         let data = MenuBarRenderer.RenderData.live(
             usage: usageStore, theme: themeStore, settings: settingsStore, vendor: vendorStatusStore,
-            codex: codexStore, accounts: accountsStore
+            windows: windowStores, accounts: accountsStore
         )
         statusItem.button?.image = MenuBarRenderer.render(data)
         // The bar marks accounts by colour only; hovering it names every
@@ -774,6 +809,7 @@ final class StatusBarController: NSObject {
     @objc private func contextRefresh() {
         Task { await usageStore.refresh(force: true) }
         Task { await codexStore.refresh(force: true) }
+        Task { await museStore.refresh(force: true) }
         // Every running added account too: the bar shows them all.
         guard settingsStore.claudeEnabled else { return }
         for store in accountsStore.runningExtraStores {
@@ -925,6 +961,7 @@ final class StatusBarController: NSObject {
         let appView = MainAppView()
             .environmentObject(usageStore)
             .environmentObject(codexStore)
+            .environmentObject(museStore)
             .environmentObject(themeStore)
             .environmentObject(settingsStore)
             .environmentObject(updateStore)

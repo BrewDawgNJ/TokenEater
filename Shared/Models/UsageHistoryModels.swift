@@ -59,10 +59,31 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         .fable, .opus55, .opus5, .opus48, .opus47, .opus46, .sonnet55, .sonnet5, .sonnet, .haiku, .other,
     ]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    /// Which provider's model this is. Claude kinds are bare names; every
+    /// other provider's model is stored as `<provider>:<model>`, so its kinds
+    /// are discovered from the logs instead of listed here.
+    var provider: MetricProvider { ModelKind.provider(ofRaw: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
+
+    /// A model discovered from another provider's logs (Codex, Muse), named
+    /// by its raw id rather than one of the Claude cases above.
+    var isDiscovered: Bool { provider != .claude }
 
     static func codex(model: String) -> Self {
         Self(rawValue: "codex:" + model)
+    }
+
+    static func muse(model: String) -> Self {
+        Self(rawValue: "muse:" + model)
+    }
+
+    /// The provider a raw kind or family id belongs to, from its prefix.
+    static func provider(ofRaw raw: String) -> MetricProvider {
+        for provider in MetricProvider.allCases where provider != .claude {
+            if raw.hasPrefix(provider.rawValue + ":") { return provider }
+        }
+        return .claude
     }
 
     init(rawValue: String) { self.rawValue = rawValue }
@@ -131,7 +152,7 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .sonnet5:  return "Sonnet 5"
         case .sonnet:   return "Sonnet"
         case .haiku:    return "Haiku"
-        default:        return isCodex ? family.displayName : "Other"
+        default:        return isDiscovered ? family.displayName : "Other"
         }
     }
 
@@ -145,7 +166,7 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .opus55, .opus5, .opus48, .opus47, .opus46: return .opus
         case .sonnet55, .sonnet5, .sonnet:               return .sonnet
         case .haiku:                                     return .haiku
-        default:                                         return isCodex ? ModelFamily(rawValue: rawValue) : .other
+        default:                                         return isDiscovered ? ModelFamily(rawValue: rawValue) : .other
         }
     }
 
@@ -168,7 +189,11 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
     static let other = Self(rawValue: "other")
     static let allCases: [Self] = [.fable, .opus, .sonnet, .haiku, .other]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    var provider: MetricProvider { ModelKind.provider(ofRaw: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
+
+    var isDiscovered: Bool { provider != .claude }
 
     init(rawValue: String) { self.rawValue = rawValue }
 
@@ -188,9 +213,20 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
         case .sonnet: return "Sonnet"
         case .haiku:  return "Haiku"
         default:
-            guard isCodex else { return "Other" }
-            let model = String(rawValue.dropFirst("codex:".count))
-            return model.isEmpty ? "Codex" : model.replacingOccurrences(of: "gpt-", with: "GPT-")
+            switch provider {
+            case .claude:
+                return "Other"
+            case .codex:
+                let model = String(rawValue.dropFirst("codex:".count))
+                return model.isEmpty ? "Codex" : model.replacingOccurrences(of: "gpt-", with: "GPT-")
+            case .muse:
+                // "muse-wonder-1.0" reads "Muse Wonder 1.0".
+                let model = String(rawValue.dropFirst("muse:".count))
+                guard !model.isEmpty else { return "Muse" }
+                return model.split(separator: "-")
+                    .map { word in word.prefix(1).uppercased() + word.dropFirst() }
+                    .joined(separator: " ")
+            }
 
         }
     }

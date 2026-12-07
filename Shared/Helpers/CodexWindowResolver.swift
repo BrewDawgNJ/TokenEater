@@ -14,7 +14,7 @@ enum CodexWindowResolver {
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
         now: Date = Date()
-    ) -> [CodexWindowSnapshot] {
+    ) -> [RateWindowSnapshot] {
         guard let rateLimit = usage.rateLimit else { return [] }
         return rateLimit.windows
             .map { snapshot(for: $0, margin: margin, schedule: schedule, now: now) }
@@ -31,40 +31,16 @@ enum CodexWindowResolver {
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
         now: Date = Date()
-    ) -> CodexWindowSnapshot {
-        let kind = window.kind
-        let resetDate = window.resetDate
-
-        // Session windows read like the Claude 5h bucket (a countdown), weekly
-        // ones like the 7d bucket (a weekday + time).
-        let formatted = kind == .session
-            ? ResetCountdownFormatter.session(from: resetDate, now: now)
-            : ResetCountdownFormatter.weekly(from: resetDate, now: now)
-
-        let pacing: PacingResult? = resetDate.flatMap { reset in
-            PacingCalculator.calculate(
-                utilization: window.usedPercent,
-                resetsAt: reset,
-                windowDuration: window.windowDuration,
-                isIntraday: kind.isIntraday,
-                messagePool: kind.messagePool,
-                margin: margin,
-                now: now,
-                activeDays: schedule.effectiveActiveDays,
-                activeHours: schedule.effectiveHours
-            )
-        }
-
-        return CodexWindowSnapshot(
-            kind: kind,
-            pct: window.pct,
-            utilization: window.usedPercent,
-            resetDate: resetDate,
+    ) -> RateWindowSnapshot {
+        RateWindowSnapshot.make(
+            kind: window.kind,
+            usedPercent: window.usedPercent,
+            resetDate: window.resetDate,
             windowDuration: window.windowDuration,
             isIdle: window.isIdle,
-            relativeReset: formatted.relative,
-            absoluteReset: formatted.absolute,
-            pacing: pacing
+            margin: margin,
+            schedule: schedule,
+            now: now
         )
     }
 }

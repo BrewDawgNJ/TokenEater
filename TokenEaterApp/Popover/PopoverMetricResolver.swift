@@ -41,16 +41,17 @@ enum PopoverMetricResolver {
         var valueText: String { unscaledValue ?? "\(pct)%" }
     }
 
-    /// Codex windows arrive as a list rather than named buckets, so a kind
-    /// resolves by looking one up instead of reading a fixed property. A plan
-    /// without that window simply has no entry, which is what `isAvailable`
-    /// reads to recompact the row.
-    private static func codexWindow(_ wanted: CodexWindowKind, _ codex: CodexUsageStore) -> CodexWindowSnapshot? {
-        codex.isEnabled ? codex.windows.first { $0.kind == wanted } : nil
+    /// Window-based providers' windows (Codex, Muse) arrive as a list rather
+    /// than named buckets, so a kind resolves by looking one up instead of
+    /// reading a fixed property. A plan without that window simply has no
+    /// entry, which is what `isAvailable` reads to recompact the row.
+    private static func providerWindow(_ kind: PopoverElementKind, _ windows: WindowProviderStores) -> RateWindowSnapshot? {
+        guard let provider = kind.provider, let wanted = kind.windowKind else { return nil }
+        return windows.window(provider, wanted)
     }
 
-    static func usageSnapshot(for kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> UsageSnapshot? {
-        guard var snapshot = rawSnapshot(for: kind, usage: usage, codex: codex) else { return nil }
+    static func usageSnapshot(for kind: PopoverElementKind, usage: UsageStore, windows: WindowProviderStores) -> UsageSnapshot? {
+        guard var snapshot = rawSnapshot(for: kind, usage: usage, windows: windows) else { return nil }
         guard snapshot.provider == .claude else { return snapshot }
         if usage.hasNoNumbers {
             // A login that failed with nothing to show: "--" on an open
@@ -68,10 +69,10 @@ enum PopoverMetricResolver {
         return snapshot
     }
 
-    private static func rawSnapshot(for kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> UsageSnapshot? {
+    private static func rawSnapshot(for kind: PopoverElementKind, usage: UsageStore, windows: WindowProviderStores) -> UsageSnapshot? {
         switch kind {
-        case .codexSession, .codexWeekly:
-            guard let window = codexWindow(kind == .codexSession ? .session : .weekly, codex) else { return nil }
+        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+            guard let window = providerWindow(kind, windows) else { return nil }
             return UsageSnapshot(
                 // The window's own short name ("5h", "Weekly"), not "Codex
                 // weekly": the mark in front of it says which provider.
@@ -80,7 +81,7 @@ enum PopoverMetricResolver {
                 resetDate: window.resetDate,
                 resetText: window.relativeReset,
                 windowDuration: window.windowDuration,
-                provider: .codex
+                provider: kind.provider
             )
         case .session:
             // A plan without the window draws nothing rather than a 0% that
@@ -136,14 +137,14 @@ enum PopoverMetricResolver {
         }
     }
 
-    static func pacing(for kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> PacingResult? {
+    static func pacing(for kind: PopoverElementKind, usage: UsageStore, windows: WindowProviderStores) -> PacingResult? {
         // A pace measures frozen numbers against a clock that kept running:
         // a Claude login with no numbers or only old ones gets the idle
         // placeholder, as the dashboard drops its pacing cards.
         if kind.provider == .claude, usage.hasNoNumbers || usage.lastNumbersDate != nil { return nil }
         switch kind {
-        case .codexSessionPacing: return codexWindow(.session, codex)?.pacing
-        case .codexWeeklyPacing: return codexWindow(.weekly, codex)?.pacing
+        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing:
+            return providerWindow(kind, windows)?.pacing
         case .sessionPacing: return usage.fiveHourPacing
         case .weeklyPacing: return usage.pacingResult
         case .fablePacing: return usage.fablePacing
@@ -160,7 +161,7 @@ enum PopoverMetricResolver {
     static func isVisible(
         _ kind: PopoverElementKind,
         usage: UsageStore,
-        codex: CodexUsageStore,
+        windows: WindowProviderStores,
         settings: SettingsStore
     ) -> Bool {
         if let provider = kind.provider {
@@ -176,18 +177,24 @@ enum PopoverMetricResolver {
         if kind == .planBadge {
             return settings.activeProviders
                 .filter { settings.activeProviderMode.shows($0) }
-                .contains { $0 == .claude ? usage.planType != .unknown : codex.planType != .unknown }
+                .contains { provider in
+                    switch provider {
+                    case .claude: return usage.planType != .unknown
+                    case .codex, .muse: return windows.store(for: provider)?.planLabel != nil
+                    }
+                }
         }
-        return isAvailable(kind, usage: usage, codex: codex)
+        return isAvailable(kind, usage: usage, windows: windows)
     }
 
-    static func isAvailable(_ kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> Bool {
+    static func isAvailable(_ kind: PopoverElementKind, usage: UsageStore, windows: WindowProviderStores) -> Bool {
         switch kind {
         // Same three-state model as the Claude pacing cells: a window that
         // exists but is idle keeps its placeholder, a window this plan does
         // not have disappears and the row recompacts.
-        case .codexSession, .codexSessionPacing: return codexWindow(.session, codex) != nil
-        case .codexWeekly, .codexWeeklyPacing: return codexWindow(.weekly, codex) != nil
+        case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+            return providerWindow(kind, windows) != nil
         case .sonnet: return usage.hasSonnet
         case .fable: return usage.hasFable
         case .extraCredits: return usage.hasExtraCredits

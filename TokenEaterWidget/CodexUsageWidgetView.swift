@@ -24,7 +24,7 @@ struct CodexUsageWidgetView: View {
         .modifier(WidgetBackgroundModifier())
     }
 
-    private func content(usage: CodexUsageResponse, windows: [CodexWindowSnapshot]) -> some View {
+    private func content(usage: CodexUsageResponse, windows: [RateWindowSnapshot]) -> some View {
         VStack(spacing: 5) {
             WidgetHeader("Codex") {
                 if let resets = usage.resetCreditsAvailable {
@@ -94,7 +94,7 @@ struct CodexUsageWidgetView: View {
             .accessibilityLabel(String(format: String(localized: "widget.codex.resets.accessibility"), count))
     }
 
-    private func ring(_ window: CodexWindowSnapshot) -> some View {
+    private func ring(_ window: RateWindowSnapshot) -> some View {
         // The account-level "limit reached" flag is deliberately not read
         // here: it is account-level, so one blocked window blocks the
         // account. Painting every ring at 100% made a weekly window with 84%

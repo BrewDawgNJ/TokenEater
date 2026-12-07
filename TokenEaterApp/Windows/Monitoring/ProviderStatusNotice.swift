@@ -18,6 +18,8 @@ struct ProviderStatusNotice: View {
 
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
 
     var body: some View {
         if hasContent {
@@ -39,7 +41,7 @@ struct ProviderStatusNotice: View {
                         .foregroundStyle(.red)
                 }
                 if showsNoWindows {
-                    Text("codex.test.noWindows")
+                    Text(noWindowsMessage)
                         .font(DS.Typography.label)
                         .foregroundStyle(.secondary)
                 }
@@ -98,17 +100,33 @@ struct ProviderStatusNotice: View {
             case .networkError:     return String(localized: "error.network.generic")
             case .none:             return nil
             }
+        case .muse:
+            guard !museStore.isAwaitingRefresh else { return nil }
+            switch museStore.errorState {
+            // Not installed or logged out: the status line says which, and
+            // names the command that fixes it.
+            case .tokenUnavailable: return museStore.connectionStatus
+            case .rateLimited, .networkError: return String(localized: "muse.error.generic")
+            case .none:             return nil
+            }
         }
     }
 
     private var showsLimitReached: Bool {
-        provider == .codex && codexStore.limitReached
+        windowStores.store(for: provider)?.limitReached ?? false
     }
 
     private var showsNoWindows: Bool {
-        provider == .codex
-            && codexStore.windows.isEmpty
-            && !codexStore.hasError
-            && !codexStore.isLoading
+        guard let store = windowStores.store(for: provider) else { return false }
+        return store.windows.isEmpty && store.errorState == .none && !store.isLoading
+    }
+
+    /// Codex says its plan reports no window; Muse says why it has nothing,
+    /// in its own words when it gave some ("no usage yet in this window").
+    private var noWindowsMessage: String {
+        switch provider {
+        case .muse: return museStore.emptyHint ?? museStore.connectionStatus
+        case .claude, .codex: return String(localized: "codex.test.noWindows")
+        }
     }
 }

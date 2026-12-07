@@ -45,14 +45,29 @@ enum NotificationStatus {
     case notYetAsked
 }
 
+/// What onboarding can tell about Muse without launching it: whether the
+/// executable is there and whether Muse's login file exists.
+enum MuseSetupStatus: Equatable {
+    case notInstalled
+    case needsLogin
+    case ready
+
+    static func probe() -> MuseSetupStatus {
+        guard MuseCLIClient().executablePath != nil else { return .notInstalled }
+        return MuseCLIClient.looksLoggedIn() ? .ready : .needsLogin
+    }
+}
+
 @MainActor
 final class OnboardingViewModel: ObservableObject {
     @Published var codexStatus: CodexAuthState
+    @Published var museStatus: MuseSetupStatus
     /// Mirrors of the two tracking switches. The view model owns its own
     /// `SettingsStore` (environment objects are not reachable from a
     /// `@StateObject` initializer), so the cards write to the live store and
     /// mirror back here, and progress stays accurate either way.
     @Published var codexEnabled: Bool
+    @Published var museEnabled: Bool
     @Published var claudeEnabled: Bool
     @Published var claudeCodeStatus: ClaudeCodeStatus = .checking
     @Published var connectionStatus: ConnectionStatus = .idle
@@ -71,7 +86,12 @@ final class OnboardingViewModel: ObservableObject {
     /// left the bar permanently short of full for anyone who only uses one of
     /// the two, which reads as "you did not finish" on a wizard they did in
     /// fact finish.
-    var totalSteps: Int { (claudeEnabled ? 1 : 0) + (codexEnabled ? 1 : 0) + 2 }
+    var totalSteps: Int { (claudeEnabled ? 1 : 0) + (codexEnabled ? 1 : 0) + (museEnabled ? 1 : 0) + 2 }
+
+    /// Muse's card shows only on a Mac that has Muse: everyone else keeps
+    /// the two-card onboarding they had, rather than a third card asking
+    /// them to install a tool they never mentioned.
+    var showsMuseCard: Bool { museStatus != .notInstalled || museEnabled }
 
     /// Where each provider stands. One vocabulary, so the two cards are the
     /// same card: see `ProviderSetupState`.
@@ -106,6 +126,13 @@ final class OnboardingViewModel: ObservableObject {
             case .noCredentials, .apiKeyOnly: return .needsAction
             case .chatgpt:                   return .ready
             }
+
+        case .muse:
+            switch museStatus {
+            case .notInstalled: return .notInstalled
+            case .needsLogin:   return .needsAction
+            case .ready:        return .ready
+            }
         }
     }
 
@@ -115,13 +142,18 @@ final class OnboardingViewModel: ObservableObject {
     /// Codex is usable and tracked.
     var codexReady: Bool { codexEnabled && setupState(for: .codex) == .ready }
 
+    /// Muse is usable and tracked.
+    var museReady: Bool { museEnabled && setupState(for: .muse) == .ready }
+
     /// Pulls both switches back from the live store after a card wrote to it.
     func syncTracking(from store: SettingsStore) {
         claudeEnabled = store.claudeEnabled
         codexEnabled = store.codexEnabled
+        museEnabled = store.museEnabled
     }
 
     private let codexAuthStateProvider: () -> CodexAuthState
+    private let museProbe: () -> MuseSetupStatus
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
     /// Claude card (#294) is followed by the next check and the next connect.
@@ -143,7 +175,8 @@ final class OnboardingViewModel: ObservableObject {
         repository: UsageRepositoryProtocol = UsageRepository(),
         notificationService: NotificationServiceProtocol = NotificationService(),
         settingsStore: SettingsStore? = nil,
-        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() }
+        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
+        museProbe: @escaping () -> MuseSetupStatus = { MuseSetupStatus.probe() }
     ) {
         let factory: () -> TokenProviderProtocol = tokenProviderFactory
             ?? tokenProvider.map { pinned in { pinned } }
@@ -153,16 +186,20 @@ final class OnboardingViewModel: ObservableObject {
         self.mainScope = mainScope
         self.codexAuthStateProvider = codexAuthStateProvider
         self.codexStatus = codexAuthStateProvider()
+        self.museProbe = museProbe
+        self.museStatus = museProbe()
         self.tokenProvider = tokenProvider
         self.repository = repository
         self.notificationService = notificationService
         let store = settingsStore ?? SettingsStore(
             notificationService: notificationService,
-            tokenProvider: tokenProvider
+            tokenProvider: tokenProvider,
+            museDetected: { museProbe() == .ready }
         )
         self.settingsStore = store
         self.watcherEnabled = store.overlayEnabled
         self.codexEnabled = store.codexEnabled
+        self.museEnabled = store.museEnabled
         self.claudeEnabled = store.claudeEnabled
     }
 
@@ -174,7 +211,7 @@ final class OnboardingViewModel: ObservableObject {
     /// It used to require Claude specifically, which locked out someone whose
     /// only subscription is ChatGPT. The app tracks whatever the person
     /// actually uses, so one working provider is enough to be useful.
-    var canFinish: Bool { claudeReady || codexReady }
+    var canFinish: Bool { claudeReady || codexReady || museReady }
 
     /// How many of the cards on screen are in their ready state. One per
     /// tracked provider, since detection and authorization are one card now,
@@ -184,6 +221,7 @@ final class OnboardingViewModel: ObservableObject {
         var count = 0
         if claudeReady { count += 1 }
         if codexReady { count += 1 }
+        if museReady { count += 1 }
         if notificationStatus == .authorized { count += 1 }
         if watcherEnabled { count += 1 }
         return min(count, totalSteps)
@@ -198,6 +236,10 @@ final class OnboardingViewModel: ObservableObject {
 
     func checkCodex() {
         codexStatus = codexAuthStateProvider()
+    }
+
+    func checkMuse() {
+        museStatus = museProbe()
     }
 
     func checkClaudeCode() {

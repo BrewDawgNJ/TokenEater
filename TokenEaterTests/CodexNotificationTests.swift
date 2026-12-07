@@ -15,7 +15,7 @@ struct CodexNotificationTests {
 
     private func toggles(
         masterEnabled: Bool = true,
-        codex: CodexNotificationToggles = .default,
+        codex: WindowProviderNotificationToggles = .default,
         sessionOffset: Int = 15,
         weeklyOffset: Int = 60
     ) -> NotificationToggles {
@@ -34,14 +34,14 @@ struct CodexNotificationTests {
     }
 
     private func window(
-        kind: CodexWindowKind,
+        kind: RateWindowKind,
         pct: Int,
         resetIn: TimeInterval = 3_600,
         isIdle: Bool = false,
         pacing: PacingResult? = nil
-    ) -> CodexWindowSnapshot {
+    ) -> RateWindowSnapshot {
         let duration: TimeInterval = kind == .session ? 18_000 : 604_800
-        return CodexWindowSnapshot(
+        return RateWindowSnapshot(
             kind: kind,
             pct: pct,
             utilization: Double(pct),
@@ -69,7 +69,7 @@ struct CodexNotificationTests {
     @Test("the Codex sub-switch silences Codex without touching Claude alerts")
     func codexSubSwitch() {
         let (service, center, _) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.enabled = false
 
         service.evaluateCodex(windows: [window(kind: .weekly, pct: 96)], toggles: toggles(codex: codex))
@@ -80,7 +80,7 @@ struct CodexNotificationTests {
     @Test("per-window tracking toggles are honoured")
     func perWindowToggles() {
         let (service, center, state) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.trackSession = false
         state.levels["lastLevel_codexSession"] = UsageLevel.green.rawValue
         state.levels["lastLevel_codexWeekly"] = UsageLevel.green.rawValue
@@ -155,7 +155,7 @@ struct CodexNotificationTests {
 
         // Five polls of an untouched window: reset_at moves forward every time.
         for tick in 0..<5 {
-            let sliding = CodexWindowSnapshot(
+            let sliding = RateWindowSnapshot(
                 kind: .weekly,
                 pct: 0,
                 utilization: 0,
@@ -174,7 +174,7 @@ struct CodexNotificationTests {
     @Test("the reset alert can be switched off on its own")
     func resetAlertToggle() {
         let (service, center, state) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.windowReset = false
         state.resetsAts["codexResetAt_codexSession"] = Date().addingTimeInterval(-60)
         state.utilizations["codexUtilization_codexSession"] = 90
@@ -196,7 +196,7 @@ struct CodexNotificationTests {
     @Test("an unfamiliar window is tracked but never notified about")
     func unknownWindowIsNotNotified() {
         let (service, center, _) = makeSUT()
-        let odd = CodexWindowSnapshot(
+        let odd = RateWindowSnapshot(
             kind: .other, pct: 99, utilization: 99,
             resetDate: Date().addingTimeInterval(3_600), windowDuration: 43_200,
             isIdle: false, relativeReset: "1h", absoluteReset: "20:30", pacing: nil
@@ -212,7 +212,7 @@ struct CodexNotificationTests {
     @Test("reminders are scheduled for a window with a real deadline")
     func remindersScheduled() {
         let (service, center, _) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.resetReminderSession = true
         codex.resetReminderWeekly = true
 
@@ -228,7 +228,7 @@ struct CodexNotificationTests {
     @Test("an idle window gets no reminder: its deadline is recomputed on every poll")
     func idleWindowGetsNoReminder() {
         let (service, center, _) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.resetReminderWeekly = true
 
         service.evaluateCodex(
@@ -242,7 +242,7 @@ struct CodexNotificationTests {
     @Test("a reminder whose moment already passed is not scheduled")
     func pastReminderIsNotScheduled() {
         let (service, center, _) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.resetReminderSession = true
 
         // Resets in 5 minutes, reminder offset is 15: that moment is behind us.
@@ -257,7 +257,7 @@ struct CodexNotificationTests {
     @Test("re-evaluating clears the previous reminders before scheduling new ones")
     func remindersAreReplaced() {
         let (service, center, _) = makeSUT()
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.resetReminderWeekly = true
 
         service.evaluateCodex(windows: [window(kind: .weekly, pct: 30, resetIn: 86_400)], toggles: toggles(codex: codex))
@@ -327,7 +327,7 @@ struct CodexNotificationTests {
 
     @Test("the login-expired alert respects both masters and its own toggle")
     func tokenExpiredGating() {
-        var codex = CodexNotificationToggles.default
+        var codex = WindowProviderNotificationToggles.default
         codex.tokenExpired = false
 
         let (offService, offCenter, _) = makeSUT()

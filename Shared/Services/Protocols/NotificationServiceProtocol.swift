@@ -19,11 +19,12 @@ struct MetricSnapshot {
     }
 }
 
-/// Codex-specific notification switches. Grouped in their own struct (with a
-/// default) so adding one never breaks the memberwise initialiser every call
-/// site of `NotificationToggles` uses.
-struct CodexNotificationToggles: Equatable {
-    /// Codex sub-master. The global `masterEnabled` still wins over it.
+/// The switches of one window-based provider (Codex, Muse). Grouped in their
+/// own struct (with a default) so adding one never breaks the memberwise
+/// initialiser every call site of `NotificationToggles` uses, and so a new
+/// window-based provider gets the same set by adding one field.
+struct WindowProviderNotificationToggles: Equatable {
+    /// Provider sub-master. The global `masterEnabled` still wins over it.
     var enabled: Bool = true
     var trackSession: Bool = true
     var trackWeekly: Bool = true
@@ -34,7 +35,7 @@ struct CodexNotificationToggles: Equatable {
     var resetReminderWeekly: Bool = false
     var tokenExpired: Bool = true
 
-    static let `default` = CodexNotificationToggles()
+    static let `default` = WindowProviderNotificationToggles()
 }
 
 /// Bundle of every per-event toggle and the global behaviour flags the service
@@ -75,7 +76,19 @@ struct NotificationToggles {
     let vendorRestored: Bool
     /// Codex switches. A `var` with a default so existing call sites keep
     /// compiling unchanged.
-    var codex: CodexNotificationToggles = .default
+    var codex: WindowProviderNotificationToggles = .default
+    /// Muse switches, same shape as Codex's.
+    var muse: WindowProviderNotificationToggles = .default
+
+    /// The switches of a window-based provider; nil for Claude, whose
+    /// switches are the flat fields above.
+    func windowToggles(for provider: MetricProvider) -> WindowProviderNotificationToggles? {
+        switch provider {
+        case .claude: return nil
+        case .codex: return codex
+        case .muse: return muse
+        }
+    }
 }
 
 extension NotificationToggles {
@@ -140,10 +153,15 @@ protocol NotificationServiceProtocol {
     func checkVendorHealth(_ status: VendorStatus, toggles: NotificationToggles)
     /// One call per successful Codex refresh: threshold escalations, pacing
     /// transitions, the window-reset alert and the reset reminders.
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles)
+    func evaluateCodex(windows: [RateWindowSnapshot], toggles: NotificationToggles)
     func notifyCodexTokenExpired(toggles: NotificationToggles)
     /// Drops any pending Codex reminder, for when the provider is switched off.
     func cancelCodexReminders()
+    /// One call per successful Muse refresh, same contract as `evaluateCodex`.
+    func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles)
+    /// The Muse CLI went from logged in to logged out.
+    func notifyMuseLoginNeeded(toggles: NotificationToggles)
+    func cancelMuseReminders()
     /// Drops an account's Claude alerts: its pending reminders, and with
     /// `includingDelivered` the banners already in Notification Center. For
     /// an account paused (pending only) or removed (both).

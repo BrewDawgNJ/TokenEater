@@ -1262,3 +1262,32 @@
 "accounts.mainFolder.note" = "Le changer lit une fois la connexion du nouveau dossier, puis efface les chiffres de l'ancienne.";
 "onboarding.claude.configDir" = "Tu utilises CLAUDE_CONFIG_DIR ? Choisis son dossier";
 "onboarding.claude.configDir.current" = "Dossier : %@ · Modifier";
+
+/* Muse (Meta) */
+"muse.status.notInstalled" = "Muse CLI introuvable";
+"muse.status.checking" = "Vérification de Muse…";
+"muse.status.notLoggedIn" = "Pas connecté à Muse. Exécutez muse login.";
+"muse.status.apiKey" = "Connexion par clé API : aucune limite à suivre";
+"muse.status.noAllowance" = "Cette connexion Muse n'a pas d'abonnement";
+"muse.status.noUsage" = "Muse n'a renvoyé aucune donnée d'utilisation";
+"muse.status.noUsageYet" = "aucune utilisation dans cette fenêtre pour l'instant";
+"muse.status.connected" = "Connecté avec Meta";
+"muse.error.timedOut" = "Muse n'a pas répondu à temps. Nouvelle tentative automatique.";
+"muse.error.generic" = "Impossible de lire l'utilisation de Muse. Nouvelle tentative automatique.";
+"notif.title.muse.login" = "Connexion Muse requise";
+"notif.body.muse.login" = "Lance muse login pour continuer à suivre ton utilisation de Muse";
+"capability.widgets.muse" = "Un widget";
+"onboarding.provider.muse.source" = "MUSE CLI";
+"onboarding.provider.muse.signin.scene" = "Connecte-toi avec ton compte Meta, puis relance la détection.";
+"onboarding.provider.muse.notfound.step1" = "installe avec brew install --cask muse-code";
+"onboarding.provider.muse.notfound.step2" = "connecte-toi une fois : muse login";
+"onboarding.provider.muse.notfound.step3" = "reviens, clique sur re-détecter";
+"onboarding.provider.muse.ready" = "L'utilisation est lue via la CLI Muse";
+"menuBarSegment.museSession" = "Session (5h)";
+"menuBarSegment.museWeekly" = "Hebdo";
+"menuBarSegment.museSessionPacing" = "Rythme session";
+"menuBarSegment.museWeeklyPacing" = "Rythme hebdo";
+"popoverElement.museSession" = "Session (5h)";
+"popoverElement.museWeekly" = "Hebdo";
+"popoverElement.museSessionPacing" = "Rythme session";
+"popoverElement.museWeeklyPacing" = "Rythme hebdo";

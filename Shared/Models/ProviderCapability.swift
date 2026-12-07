@@ -44,20 +44,26 @@ enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
             return .full
 
         case .history:
-            // Both providers' tokens are charted. Sessions and per-project
+            // Every provider's tokens are charted. Sessions and per-project
             // totals are recorded per bucket rather than per model, so they
             // cannot be split by provider; see `HistoryStore.gate`.
-            return provider == .claude
-                ? .full
-                : .partial(String(localized: "capability.history.partial"))
+            switch provider {
+            case .claude: return .full
+            case .codex, .muse: return .partial(String(localized: "capability.history.partial"))
+            }
 
         case .widgets:
-            return provider == .claude
-                ? .partial(String(localized: "capability.widgets.claude"))
-                : .partial(String(localized: "capability.widgets.codex"))
+            switch provider {
+            case .claude: return .partial(String(localized: "capability.widgets.claude"))
+            case .codex: return .partial(String(localized: "capability.widgets.codex"))
+            case .muse: return .partial(String(localized: "capability.widgets.muse"))
+            }
 
         case .perModel, .extraCredits, .agentWatchers, .outageDetection:
-            return provider == .claude ? .full : .none
+            switch provider {
+            case .claude: return .full
+            case .codex, .muse: return .none
+            }
         }
     }
 

@@ -1262,3 +1262,32 @@
 "accounts.mainFolder.note" = "Changing it reads the new folder's login once, then clears the numbers of the previous one.";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
+
+/* Muse (Meta) */
+"muse.status.notInstalled" = "Muse CLI not found";
+"muse.status.checking" = "Checking Muse…";
+"muse.status.notLoggedIn" = "Not logged in to Muse. Run muse login.";
+"muse.status.apiKey" = "API-key login: no usage limits to track";
+"muse.status.noAllowance" = "This Muse login has no subscription allowance";
+"muse.status.noUsage" = "Muse reported no usage data";
+"muse.status.noUsageYet" = "no usage in this window yet";
+"muse.status.connected" = "Logged in with Meta";
+"muse.error.timedOut" = "Muse did not answer in time. Retrying automatically.";
+"muse.error.generic" = "Could not read Muse usage. Retrying automatically.";
+"notif.title.muse.login" = "Muse login needed";
+"notif.body.muse.login" = "Run muse login to keep tracking your Muse usage";
+"capability.widgets.muse" = "One widget";
+"onboarding.provider.muse.source" = "MUSE CLI";
+"onboarding.provider.muse.signin.scene" = "Sign in with your Meta account, then re-detect.";
+"onboarding.provider.muse.notfound.step1" = "install via brew install --cask muse-code";
+"onboarding.provider.muse.notfound.step2" = "sign in once: run muse login";
+"onboarding.provider.muse.notfound.step3" = "come back, hit re-detect";
+"onboarding.provider.muse.ready" = "Usage is read through the Muse CLI";
+"menuBarSegment.museSession" = "Session (5h)";
+"menuBarSegment.museWeekly" = "Weekly";
+"menuBarSegment.museSessionPacing" = "Session pacing";
+"menuBarSegment.museWeeklyPacing" = "Weekly pacing";
+"popoverElement.museSession" = "Session (5h)";
+"popoverElement.museWeekly" = "Weekly";
+"popoverElement.museSessionPacing" = "Session pacing";
+"popoverElement.museWeeklyPacing" = "Weekly pacing";

@@ -17,6 +17,8 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var accountsStore: AccountsStore
 
     @State private var selectedSegmentID: UUID?
@@ -319,7 +321,7 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
     /// disagree about what an account has.
     private func unavailability(_ segment: MenuBarSegment) -> EditorUnavailability? {
         EditorUnavailability.reason(
-            for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+            for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
         )
     }
 
@@ -484,6 +486,8 @@ private struct MenuBarTemplateSchematic: View {
 private struct MenuBarLivePreview: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
@@ -500,7 +504,7 @@ private struct MenuBarLivePreview: View {
     var body: some View {
         let data = MenuBarRenderer.RenderData.live(
             usage: usageStore, theme: themeStore, settings: settingsStore, vendor: vendorStatusStore,
-            codex: codexStore, accounts: accountsStore
+            windows: windowStores, accounts: accountsStore
         )
         let rendered = MenuBarRenderer.renderWithHitRects(data)
         let w = rendered.image.size.width * scale
@@ -598,6 +602,8 @@ private struct MenuBarSegmentListEditor: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.
     @StateObject private var accountStores = UsageStoresObserver()
@@ -672,7 +678,7 @@ private struct MenuBarSegmentListEditor: View {
             var weekly = segment
             weekly.kind = segment.kind == .sessionPacing ? .weeklyPacing : .weekly
             return EditorUnavailability.reason(
-                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
             )
         case .shownBySessionSlot:
             return nil
@@ -680,7 +686,7 @@ private struct MenuBarSegmentListEditor: View {
             return .noSessionWindow(rowStore(segment).map(EditorUnavailability.planName(of:)) ?? MetricProvider.claude.displayName)
         case .unchanged, nil:
             return EditorUnavailability.reason(
-                for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, windows: windowStores
             )
         }
     }
@@ -949,7 +955,7 @@ enum MenuBarSegmentAvailability {
         _ kind: MenuBarSegmentKind,
         settings: SettingsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        windows: WindowProviderStores
     ) -> Bool {
         if let provider = kind.provider {
             guard settings.activeProviders.contains(provider) else { return false }
@@ -963,10 +969,10 @@ enum MenuBarSegmentAvailability {
         case .sonnet: return usage.hasSonnet
         case .fable, .fablePacing: return usage.hasFable
         case .extraCredits: return usage.hasExtraCredits
-        case .codexSession, .codexSessionPacing:
-            return codex.windows.contains { $0.kind == .session }
-        case .codexWeekly, .codexWeeklyPacing:
-            return codex.windows.contains { $0.kind == .weekly }
+        case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+            guard let provider = kind.provider, let window = kind.windowKind else { return false }
+            return windows.store(for: provider)?.window(window) != nil
         default: return true
         }
     }

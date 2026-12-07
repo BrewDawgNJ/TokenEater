@@ -53,6 +53,9 @@ struct OnboardingView: View {
                 GridRow {
                     ProviderSetupCard(provider: .claude, viewModel: viewModel)
                     ProviderSetupCard(provider: .codex, viewModel: viewModel)
+                    if viewModel.showsMuseCard {
+                        ProviderSetupCard(provider: .muse, viewModel: viewModel)
+                    }
                 }
             }
 

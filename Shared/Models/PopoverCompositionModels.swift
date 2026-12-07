@@ -16,9 +16,12 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     // composition containing them by dropping the elements it does not know,
     // so no schema version bump and no migrator.
     case codexSession, codexWeekly
+    // Muse usage, same additive rule.
+    case museSession, museWeekly
     // Pacing metrics (delta vs linear pace)
     case sessionPacing, weeklyPacing, fablePacing
     case codexSessionPacing, codexWeeklyPacing
+    case museSessionPacing, museWeeklyPacing
     // Utility rows
     case watchers, timestamp, planBadge, providerSwitch
     // Action buttons
@@ -31,10 +34,11 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly:
+             .codexSession, .codexWeekly, .museSession, .museWeekly:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing,
+             .museSessionPacing, .museWeeklyPacing:
             return .pacing
         case .watchers, .timestamp, .planBadge, .providerSwitch:
             return .utility
@@ -49,6 +53,8 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
             return .codex
+        case .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
+            return .muse
         case .session, .weekly, .sonnet, .fable, .extraCredits,
              .sessionPacing, .weeklyPacing, .fablePacing:
             return .claude
@@ -597,6 +603,9 @@ extension PopoverElementKind {
         case .codexWeekly: return "calendar.badge.clock"
         case .sessionPacing, .weeklyPacing, .fablePacing: return "speedometer"
         case .codexSessionPacing, .codexWeeklyPacing: return "speedometer"
+        case .museSession: return "bolt.horizontal.fill"
+        case .museWeekly: return "calendar.badge.clock"
+        case .museSessionPacing, .museWeeklyPacing: return "speedometer"
         case .watchers: return "eye.fill"
         case .timestamp: return "clock"
         case .providerSwitch: return "arrow.left.arrow.right"
@@ -646,5 +655,87 @@ extension PopoverElement {
             options: PopoverElementOptions(showReset: kind == .session || kind == .weekly),
             account: kind.provider == .claude && account?.isMain == false ? account : nil
         )
+    }
+}
+
+// MARK: - Window-based providers
+
+extension PopoverElementKind {
+    /// The window a window-based provider's kind reads (Codex, Muse), or nil
+    /// for Claude kinds and neutral ones. With `provider` it names the one
+    /// `RateWindowSnapshot` a surface draws, so the renderers resolve every
+    /// window-based provider through one path instead of one switch each.
+    var windowKind: RateWindowKind? {
+        switch self {
+        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing: return .session
+        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing: return .weekly
+        default: return nil
+        }
+    }
+
+    /// The usage (level) kind of a window-based provider's window.
+    static func windowUsage(_ provider: MetricProvider, _ window: RateWindowKind) -> PopoverElementKind? {
+        switch (provider, window) {
+        case (.codex, .session): return .codexSession
+        case (.codex, .weekly): return .codexWeekly
+        case (.muse, .session): return .museSession
+        case (.muse, .weekly): return .museWeekly
+        case (.claude, _), (_, .other): return nil
+        }
+    }
+
+    /// The pacing kind of a window-based provider's window.
+    static func windowPacing(_ provider: MetricProvider, _ window: RateWindowKind) -> PopoverElementKind? {
+        switch (provider, window) {
+        case (.codex, .session): return .codexSessionPacing
+        case (.codex, .weekly): return .codexWeeklyPacing
+        case (.muse, .session): return .museSessionPacing
+        case (.muse, .weekly): return .museWeeklyPacing
+        case (.claude, _), (_, .other): return nil
+        }
+    }
+}
+
+extension PopoverComposition {
+    /// The layout with a section for a window-based provider that has none
+    /// yet (Muse when it is first turned on): its session ring and weekly chip
+    /// as two half-width cells, after the last provider cell so the chrome
+    /// and buttons stay where they were. Unchanged when the provider already
+    /// has a cell here, so a provider the user removed from the layout is
+    /// not put back by a later launch.
+    func addingProviderSection(_ provider: MetricProvider) -> PopoverComposition {
+        guard provider.isWindowBased,
+              !elements.contains(where: { $0.kind.provider == provider }),
+              let session = PopoverElementKind.windowUsage(provider, .session),
+              let weekly = PopoverElementKind.windowUsage(provider, .weekly) else { return self }
+        let added = [
+            PopoverElement(kind: session, style: .gaugeRing, width: .half, options: .init(showReset: true)),
+            PopoverElement(kind: weekly, style: .chip, width: .half, options: .init(showReset: true)),
+        ]
+        var next = self
+        let insertAt = elements.lastIndex { $0.kind.provider != nil }.map { $0 + 1 } ?? elements.count
+        next.elements.insert(contentsOf: added, at: insertAt)
+        return next
+    }
+
+    /// Another window-based provider's cells, mapped kind for kind onto
+    /// `provider` (a Codex session ring becomes a Muse session ring), so a
+    /// provider whose mode has never been laid out starts from the shape the
+    /// built-in templates give Codex.
+    func mappingWindowCells(from source: MetricProvider, to provider: MetricProvider) -> PopoverComposition {
+        var next = self
+        next.elements = elements.compactMap { element in
+            guard element.kind.provider == source else { return element }
+            guard let window = element.kind.windowKind else { return nil }
+            let mapped = element.kind.family == .pacing
+                ? PopoverElementKind.windowPacing(provider, window)
+                : PopoverElementKind.windowUsage(provider, window)
+            guard let kind = mapped else { return nil }
+            var copy = element
+            copy.kind = kind
+            copy.id = UUID()
+            return copy
+        }
+        return next
     }
 }

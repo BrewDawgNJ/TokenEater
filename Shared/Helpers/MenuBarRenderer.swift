@@ -116,6 +116,23 @@ enum MenuBarRenderer {
         /// draws the week instead or steps aside (`SessionWindowFallback`).
         /// Stored, so the render cache tells the two apart.
         var hasSessionWindow: Bool = true
+        /// Muse's windows, the same shape as Codex's. With defaults so every
+        /// existing caller of the memberwise initialiser keeps compiling.
+        var museSession: CodexSegmentData? = nil
+        var museWeekly: CodexSegmentData? = nil
+
+        /// The window a window-based provider's segment reads (Codex, Muse),
+        /// nil for Claude and neutral kinds or a window the plan lacks.
+        func windowSegment(for kind: MenuBarSegmentKind) -> CodexSegmentData? {
+            guard let provider = kind.provider, let window = kind.windowKind else { return nil }
+            switch (provider, window) {
+            case (.codex, .session): return codexSession
+            case (.codex, .weekly): return codexWeekly
+            case (.muse, .session): return museSession
+            case (.muse, .weekly): return museWeekly
+            case (.claude, _), (_, .other): return nil
+            }
+        }
     }
 
     /// How an account's run of segments is marked: a ring in its colour,
@@ -136,7 +153,8 @@ enum MenuBarRenderer {
         case segment(UUID)
     }
 
-    /// One Codex window, in the shape the renderer needs.
+    /// One window of a window-based provider (Codex, Muse), in the shape the
+    /// renderer needs. The name predates Muse.
     struct CodexSegmentData: Equatable {
         let pct: Int
         let resetDate: Date?
@@ -698,8 +716,9 @@ enum MenuBarRenderer {
         case .session: return data.hasSessionWindow
         case .sessionReset, .sessionPacing: return data.hasSessionWindow && data.hasFiveHourBucket
         case .fablePacing: return data.hasFable
-        case .codexSession, .codexSessionPacing: return data.codexSession != nil
-        case .codexWeekly, .codexWeeklyPacing: return data.codexWeekly != nil
+        case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+            return data.windowSegment(for: kind) != nil
         default: return true // weeklyPacing + non-gated kinds: present with config
         }
     }
@@ -824,14 +843,11 @@ enum MenuBarRenderer {
         let zone: PacingZone
         let delta: Int
         switch kind {
-        case .codexSessionPacing:
-            hasWindow = data.codexSession?.hasPacing ?? false
-            zone = data.codexSession?.pacingZone ?? .onTrack
-            delta = data.codexSession?.pacingDelta ?? 0
-        case .codexWeeklyPacing:
-            hasWindow = data.codexWeekly?.hasPacing ?? false
-            zone = data.codexWeekly?.pacingZone ?? .onTrack
-            delta = data.codexWeekly?.pacingDelta ?? 0
+        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing:
+            let window = data.windowSegment(for: kind)
+            hasWindow = window?.hasPacing ?? false
+            zone = window?.pacingZone ?? .onTrack
+            delta = window?.pacingDelta ?? 0
         case .sessionPacing: hasWindow = data.hasSessionPacing; zone = data.sessionPacingZone; delta = data.sessionPacingDelta
         case .fablePacing:   hasWindow = data.hasFablePacing;   zone = data.fablePacingZone;   delta = data.fablePacingDelta
         default:             hasWindow = data.hasWeeklyPacing;  zone = data.weeklyPacingZone;  delta = data.weeklyPacingDelta
@@ -942,8 +958,8 @@ enum MenuBarRenderer {
         case .sonnet: return data.sonnetPct
         case .fable: return data.fablePct
         case .extraCredits: return data.extraCreditsPct
-        case .codexSession: return data.codexSession?.pct ?? 0
-        case .codexWeekly: return data.codexWeekly?.pct ?? 0
+        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+            return data.windowSegment(for: kind)?.pct ?? 0
         default: return 0
         }
     }
@@ -961,7 +977,7 @@ enum MenuBarRenderer {
         // payload declares rather than assumed, so a Codex plan with a window
         // this app has never seen still gets an honest label instead of a
         // hardcoded one.
-        case .codexSession, .codexWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly:
             return durationShortLabel(usageWindow(kind, data: data))
 
         default: return ""
@@ -984,8 +1000,8 @@ enum MenuBarRenderer {
         case .weekly: return data.sevenDayResetDate
         case .sonnet: return data.sonnetResetDate
         case .fable: return data.fableResetDate
-        case .codexSession: return data.codexSession?.resetDate
-        case .codexWeekly: return data.codexWeekly?.resetDate
+        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+            return data.windowSegment(for: kind)?.resetDate
         default: return nil  // extraCredits: no reset window -> static threshold
         }
     }
@@ -996,8 +1012,8 @@ enum MenuBarRenderer {
         case .weekly, .sonnet, .fable: return 7 * 86_400
         // Server-declared, not assumed: a Codex plan can carry a window length
         // this app has never seen, and Smart Color only needs the number.
-        case .codexSession: return data.codexSession?.windowDuration ?? 0
-        case .codexWeekly: return data.codexWeekly?.windowDuration ?? 0
+        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+            return data.windowSegment(for: kind)?.windowDuration ?? 0
         default: return 0  // extraCredits: windowless
         }
     }

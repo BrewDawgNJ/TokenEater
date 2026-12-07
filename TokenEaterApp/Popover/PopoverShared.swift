@@ -291,6 +291,8 @@ struct PopoverErrorBanner: View {
 /// state, so users can paste raw debug context into GitHub issues.
 struct CopyDiagnosticButton: View {
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     /// The report always describes the main account first, whatever account
     /// a surrounding view has put in the environment's `UsageStore`.

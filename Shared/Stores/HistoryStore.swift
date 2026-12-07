@@ -77,16 +77,18 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var projectTotals: [ProjectTotal] = []
 
     var availableFamilies: [ModelFamily] {
-        let codex = activeFamilies.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        let discovered = activeFamilies.filter(\.isDiscovered).sorted { $0.rawValue < $1.rawValue }
         switch providerMode.provider {
         case .claude: return ModelFamily.allCases
-        case .codex:  return codex
-        case nil:     return ModelFamily.allCases + codex
+        case .codex, .muse:
+            let provider = providerMode.provider
+            return discovered.filter { $0.provider == provider }
+        case nil:     return ModelFamily.allCases + discovered
         }
     }
 
     var sortedModelKinds: [ModelKind] {
-        ModelKind.stackOrder + totalsByKind.keys.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        ModelKind.stackOrder + totalsByKind.keys.filter(\.isDiscovered).sorted { $0.rawValue < $1.rawValue }
     }
 
     // MARK: - Wiring
@@ -243,9 +245,8 @@ final class HistoryStore: ObservableObject {
     /// mode; scaling them by the surviving share would invent numbers.
     nonisolated static func gate(_ buckets: [HistoryBucket], to mode: ProviderMode) -> [HistoryBucket] {
         guard let provider = mode.provider else { return buckets }
-        let wantsCodex = provider == .codex
         return buckets.compactMap { bucket in
-            let kept = bucket.tokensByModel.filter { $0.key.isCodex == wantsCodex }
+            let kept = bucket.tokensByModel.filter { $0.key.provider == provider }
             guard !kept.isEmpty else { return nil }
             var copy = bucket
             copy.tokensByModel = kept

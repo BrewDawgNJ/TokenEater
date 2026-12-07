@@ -355,8 +355,8 @@ private struct HomeSectionsEditor: View {
                 return ProviderMode.claude.localizedLabel
             }
             return summary.name
-        case .codex:
-            return ProviderMode.codex.localizedLabel
+        case .codex, .muse:
+            return section.provider.toolName
         }
     }
 

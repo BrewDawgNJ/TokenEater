@@ -10,8 +10,11 @@ struct ProviderModeTests {
 
     private static let keys = [
         "popoverComposition", "popoverComposition.claude", "popoverComposition.codex",
+        "popoverComposition.muse",
         "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex",
+        "menuBarComposition.muse",
         "dashboardComposition", "dashboardComposition.claude", "dashboardComposition.codex",
+        "dashboardComposition.muse",
         "activeProviderMode", "codexEnabled", "claudeEnabled",
         "claudeAccounts.v1", "focusedClaudeAccount", "heroWindows",
         "sectionOrder", "dashboardLayout",
@@ -20,6 +23,10 @@ struct ProviderModeTests {
     private func clean() {
         let defaults = UserDefaults.standard
         for key in Self.keys { defaults.removeObject(forKey: key) }
+        // Muse off and already seeded, so the first-launch probe never looks
+        // at the Mac running the tests (it may have Muse installed).
+        defaults.set(false, forKey: "museEnabled")
+        defaults.set(true, forKey: "seededProvider.muse")
         // Every per-account layout a test left behind, and the keys of the
         // second-account prototype (#284) earlier runs may have left.
         for key in defaults.dictionaryRepresentation().keys
@@ -605,7 +612,9 @@ struct ProviderModeTests {
         store.setSectionOrder([.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
         #expect(store.activeClaudeAccounts.map(\.id) == [Self.side, .main, Self.work])
         #expect(store.modeChoices.map(\.id) == ["all", "codex", "claude.acct-side", "claude", "claude.acct-work"])
-        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work"])
+        // Muse is off but keeps its place in the stored order, as a paused
+        // account does.
+        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "muse", "main", "acct-work"])
 
         // The dashboard's sections in All follow it as well.
         #expect(MonitoringColumns.columns(mode: .all, focused: .main, sections: store.runningSections)
@@ -652,7 +661,7 @@ struct ProviderModeTests {
         let relaunched = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
         relaunched.codexEnabled = true
         #expect(relaunched.homeLayout == .twoColumns)
-        #expect(relaunched.orderedSections == [.codex, .claude(.main)])
+        #expect(relaunched.orderedSections == [.codex, .claude(.main), .muse])
         #expect(relaunched.runningSections == [.codex, .claude(.main)])
 
         UserDefaults.standard.set("sideways", forKey: "dashboardLayout")
@@ -673,6 +682,7 @@ struct ProviderModeReconciliationTests {
                     "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        UserDefaults.standard.set(false, forKey: "museEnabled")
         return SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
     }
 

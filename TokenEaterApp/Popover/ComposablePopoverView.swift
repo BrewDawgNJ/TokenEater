@@ -119,6 +119,8 @@ private struct PopoverScopedBody: View {
 private struct PopoverGrid: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -228,7 +230,7 @@ private struct PopoverGrid: View {
         ).elements
         return drawn.filter { element in
             guard let store = store(for: element) else { return false }
-            return PopoverMetricResolver.isVisible(element.kind, usage: store, codex: codexStore, settings: settingsStore)
+            return PopoverMetricResolver.isVisible(element.kind, usage: store, windows: windowStores, settings: settingsStore)
         }
     }
 
@@ -304,6 +306,8 @@ private struct PopoverSectionHeader: View {
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var museStore: MuseUsageStore
 
     var body: some View {
         switch key {
@@ -312,7 +316,9 @@ private struct PopoverSectionHeader: View {
                 ClaudeAccountSectionHeader(account: account, store: store)
             }
         case .codex:
-            CodexSectionHeader()
+            WindowProviderSectionHeader(store: codexStore)
+        case .muse:
+            WindowProviderSectionHeader(store: museStore)
         case .neutral:
             EmptyView()
         }
@@ -402,20 +408,23 @@ private struct ClaudeAccountSectionHeader: View {
     }
 }
 
-private struct CodexSectionHeader: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+/// The header of a window-based provider's section (Codex, Muse): its mark,
+/// its name and its plan. Generic over the store so each provider's header
+/// observes its own store.
+private struct WindowProviderSectionHeader<Store: WindowedUsageStore & ObservableObject>: View {
+    @ObservedObject var store: Store
 
     var body: some View {
         HStack(spacing: 5) {
-            ProviderGlyph(provider: .codex, size: 9)
+            ProviderGlyph(provider: store.provider, size: 9)
                 .foregroundStyle(.white.opacity(0.6))
-            Text(ProviderMode.codex.localizedLabel)
+            Text(store.provider.toolName)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
             Spacer(minLength: 6)
-            if codexStore.planType != .unknown {
-                Text(codexStore.planType.displayLabel)
+            if let plan = store.planLabel {
+                Text(plan)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)

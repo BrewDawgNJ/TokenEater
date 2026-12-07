@@ -244,9 +244,9 @@ struct GlanceCardParityTests {
 
     @Test("Both cards name the same window with the same word")
     func windowNamesMatch() {
-        #expect(CodexWindowKind.session.heroLabel(for: 5 * 3600)
+        #expect(RateWindowKind.session.heroLabel(for: 5 * 3600)
                 == String(localized: "dashboard.hero.window.session"))
-        #expect(CodexWindowKind.weekly.heroLabel(for: 7 * 86_400)
+        #expect(RateWindowKind.weekly.heroLabel(for: 7 * 86_400)
                 == String(localized: "dashboard.hero.window.weekly"))
     }
 
@@ -254,16 +254,16 @@ struct GlanceCardParityTests {
     func unknownWindowsKeepADurationLabel() {
         // `other` is the defensive case: a new backend window must still show
         // up with an honest name rather than being dropped or mislabelled.
-        #expect(CodexWindowKind.other.heroLabel(for: 12 * 3600) == "12h")
-        #expect(CodexWindowKind.other.heroLabel(for: 3 * 86_400) == "3d")
+        #expect(RateWindowKind.other.heroLabel(for: 12 * 3600) == "12h")
+        #expect(RateWindowKind.other.heroLabel(for: 3 * 86_400) == "3d")
     }
 
     @Test("The menu bar still names durations, because there it names a length")
     func menuBarLabelsAreUnchanged() {
         // Two different jobs on purpose: the card names the concept, the menu
         // bar names the length, and both are the same on both providers.
-        #expect(CodexWindowKind.session.label(for: 5 * 3600) == "5h")
-        #expect(CodexWindowKind.session.label(for: 5 * 3600) == MetricID.fiveHour.shortLabel)
+        #expect(RateWindowKind.session.label(for: 5 * 3600) == "5h")
+        #expect(RateWindowKind.session.label(for: 5 * 3600) == MetricID.fiveHour.shortLabel)
     }
 }
 

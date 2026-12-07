@@ -104,6 +104,31 @@ final class NotificationSettingsStore: ObservableObject {
         didSet { UserDefaults.standard.set(codexTokenExpired, forKey: "notifCodexTokenExpired") }
     }
 
+    // Muse: the same switches as Codex, under their own keys.
+    @Published var museEnabled: Bool {
+        didSet { UserDefaults.standard.set(museEnabled, forKey: "notifMuseEnabled") }
+    }
+    @Published var museTrackSession: Bool {
+        didSet { UserDefaults.standard.set(museTrackSession, forKey: "notifMuseTrackSession") }
+    }
+    @Published var museTrackWeekly: Bool {
+        didSet { UserDefaults.standard.set(museTrackWeekly, forKey: "notifMuseTrackWeekly") }
+    }
+    /// The "quota is back" alert. On by default: it is the reason most people
+    /// track a rate-limited tool in the first place.
+    @Published var museWindowReset: Bool {
+        didSet { UserDefaults.standard.set(museWindowReset, forKey: "notifMuseWindowReset") }
+    }
+    @Published var museResetReminderSession: Bool {
+        didSet { UserDefaults.standard.set(museResetReminderSession, forKey: "notifMuseResetReminderSession") }
+    }
+    @Published var museResetReminderWeekly: Bool {
+        didSet { UserDefaults.standard.set(museResetReminderWeekly, forKey: "notifMuseResetReminderWeekly") }
+    }
+    @Published var museTokenExpired: Bool {
+        didSet { UserDefaults.standard.set(museTokenExpired, forKey: "notifMuseTokenExpired") }
+    }
+
     init() {
         // Defaults below apply only on first launch (no value yet in
         // UserDefaults) - per `SettingsDefaults.bool/int` semantics.
@@ -131,6 +156,13 @@ final class NotificationSettingsStore: ObservableObject {
         self.codexResetReminderSession = SettingsDefaults.bool(key: "notifCodexResetReminderSession", default: false)
         self.codexResetReminderWeekly = SettingsDefaults.bool(key: "notifCodexResetReminderWeekly", default: false)
         self.codexTokenExpired = SettingsDefaults.bool(key: "notifCodexTokenExpired", default: false)
+        self.museEnabled = SettingsDefaults.bool(key: "notifMuseEnabled", default: true)
+        self.museTrackSession = SettingsDefaults.bool(key: "notifMuseTrackSession", default: true)
+        self.museTrackWeekly = SettingsDefaults.bool(key: "notifMuseTrackWeekly", default: true)
+        self.museWindowReset = SettingsDefaults.bool(key: "notifMuseWindowReset", default: true)
+        self.museResetReminderSession = SettingsDefaults.bool(key: "notifMuseResetReminderSession", default: false)
+        self.museResetReminderWeekly = SettingsDefaults.bool(key: "notifMuseResetReminderWeekly", default: false)
+        self.museTokenExpired = SettingsDefaults.bool(key: "notifMuseTokenExpired", default: false)
     }
 
     /// The Claude login-expired alert is on for new installs and stays off
@@ -157,8 +189,8 @@ final class NotificationSettingsStore: ObservableObject {
     static func tokenExpiredDefault(isExistingInstall: Bool) -> Bool { !isExistingInstall }
 
     /// Bundle handed to `NotificationService` on every Codex refresh.
-    var codexToggles: CodexNotificationToggles {
-        CodexNotificationToggles(
+    var codexToggles: WindowProviderNotificationToggles {
+        WindowProviderNotificationToggles(
             enabled: codexEnabled,
             trackSession: codexTrackSession,
             trackWeekly: codexTrackWeekly,
@@ -166,6 +198,18 @@ final class NotificationSettingsStore: ObservableObject {
             resetReminderSession: codexResetReminderSession,
             resetReminderWeekly: codexResetReminderWeekly,
             tokenExpired: codexTokenExpired
+        )
+    }
+
+    var museToggles: WindowProviderNotificationToggles {
+        WindowProviderNotificationToggles(
+            enabled: museEnabled,
+            trackSession: museTrackSession,
+            trackWeekly: museTrackWeekly,
+            windowReset: museWindowReset,
+            resetReminderSession: museResetReminderSession,
+            resetReminderWeekly: museResetReminderWeekly,
+            tokenExpired: museTokenExpired
         )
     }
 }

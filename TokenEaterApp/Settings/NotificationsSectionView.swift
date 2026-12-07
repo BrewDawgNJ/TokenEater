@@ -43,9 +43,11 @@ struct NotificationsSectionView: View {
 
     /// A session row's bindings: Claude's only while an account has the window.
     private func sessionBindings(
-        claude: Binding<Bool>, codex: Binding<Bool>
+        claude: Binding<Bool>, codex: Binding<Bool>, muse: Binding<Bool>
     ) -> [MetricProvider: Binding<Bool>] {
-        anyAccountHasSessionWindow ? [.claude: claude, .codex: codex] : [.codex: codex]
+        anyAccountHasSessionWindow
+            ? [.claude: claude, .codex: codex, .muse: muse]
+            : [.codex: codex, .muse: muse]
     }
 
     /// Wide enough for a mini switch plus breathing room, and identical in
@@ -121,6 +123,13 @@ struct NotificationsSectionView: View {
         settingsStore.notification.codexResetReminderSession = false
         settingsStore.notification.codexResetReminderWeekly = false
         settingsStore.notification.codexTokenExpired = true
+        settingsStore.notification.museEnabled = true
+        settingsStore.notification.museTrackSession = true
+        settingsStore.notification.museTrackWeekly = true
+        settingsStore.notification.museWindowReset = true
+        settingsStore.notification.museResetReminderSession = false
+        settingsStore.notification.museResetReminderWeekly = false
+        settingsStore.notification.museTokenExpired = true
     }
 
     // MARK: - Provider columns
@@ -160,6 +169,7 @@ struct NotificationsSectionView: View {
         switch provider {
         case .claude: return $settingsStore.notification.claudeEnabled
         case .codex:  return $settingsStore.notification.codexEnabled
+        case .muse:   return $settingsStore.notification.museEnabled
         }
     }
 
@@ -408,11 +418,13 @@ struct NotificationsSectionView: View {
                          planless: sessionPlanless,
                          sessionBindings(
                             claude: $settingsStore.notification.trackFiveHour,
-                            codex: $settingsStore.notification.codexTrackSession
+                            codex: $settingsStore.notification.codexTrackSession,
+                            muse: $settingsStore.notification.museTrackSession
                          ))
                 eventRow(String(localized: "settings.notifications.row.weekly"), [
                     .claude: $settingsStore.notification.trackWeekly,
                     .codex: $settingsStore.notification.codexTrackWeekly,
+                    .muse: $settingsStore.notification.museTrackWeekly,
                 ])
                 if anyAccountHasSonnet {
                     eventRow(String(localized: "settings.notifications.row.sonnet"), [
@@ -431,6 +443,7 @@ struct NotificationsSectionView: View {
                          hint: String(localized: "settings.notifications.row.recovery.hint"), [
                     .claude: $settingsStore.notification.sendRecovery,
                     .codex: $settingsStore.notification.codexWindowReset,
+                    .muse: $settingsStore.notification.museWindowReset,
                 ])
             }
         }
@@ -462,27 +475,32 @@ struct NotificationsSectionView: View {
                          planless: sessionPlanless,
                          sessionBindings(
                             claude: $settingsStore.notification.resetReminderSession,
-                            codex: $settingsStore.notification.codexResetReminderSession
+                            codex: $settingsStore.notification.codexResetReminderSession,
+                            muse: $settingsStore.notification.museResetReminderSession
                          ))
-                // Its picker goes with the row: with Codex off and no session
-                // window on any Claude account, neither is drawn.
-                if anyAccountHasSessionWindow || providers.contains(.codex) {
+                // Its picker goes with the row: with no window-based provider
+                // on and no session window on any Claude account, neither is
+                // drawn.
+                if anyAccountHasSessionWindow || providers.contains(where: \.isWindowBased) {
                     reminderOffsetPicker(
                         selection: $settingsStore.notification.resetReminderSessionOffset,
                         options: [5, 10, 15, 30, 60],
                         enabled: (anyAccountHasSessionWindow && settingsStore.notification.resetReminderSession)
                             || settingsStore.notification.codexResetReminderSession
+                            || settingsStore.notification.museResetReminderSession
                     )
                 }
                 eventRow(String(localized: "settings.notifications.reset.weekly"), [
                     .claude: $settingsStore.notification.resetReminderWeekly,
                     .codex: $settingsStore.notification.codexResetReminderWeekly,
+                    .muse: $settingsStore.notification.museResetReminderWeekly,
                 ])
                 reminderOffsetPicker(
                     selection: $settingsStore.notification.resetReminderWeeklyOffset,
                     options: [30, 60, 120, 180, 360],
                     enabled: settingsStore.notification.resetReminderWeekly
                         || settingsStore.notification.codexResetReminderWeekly
+                        || settingsStore.notification.museResetReminderWeekly
                 )
             }
         }
@@ -541,6 +559,7 @@ struct NotificationsSectionView: View {
                 eventRow(String(localized: "settings.notifications.row.credentials"), [
                     .claude: $settingsStore.notification.tokenExpired,
                     .codex: $settingsStore.notification.codexTokenExpired,
+                    .muse: $settingsStore.notification.museTokenExpired,
                 ])
                 eventRow(String(localized: "settings.notifications.status.degraded"), [
                     .claude: $settingsStore.notification.vendorDegraded,
