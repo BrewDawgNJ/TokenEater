@@ -457,6 +457,15 @@ final class StatusBarController: NSObject {
             }
             .store(in: &cancellables)
 
+        tokenFileMonitor.museAuthChanged
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                self.museStore.handleAuthChange()
+                Task { await self.museStore.refresh(force: true) }
+            }
+            .store(in: &cancellables)
+
         // Refresh after wake from sleep
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification,

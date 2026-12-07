@@ -5,7 +5,7 @@
 <h1 align="center">TokenEater</h1>
 
 <p align="center">
-  <strong>Monitor your Claude and Codex usage limits directly from your macOS desktop.</strong>
+  <strong>Monitor your Claude, Codex and Muse usage limits directly from your macOS desktop.</strong>
 </p>
 
 <p align="center">
@@ -54,6 +54,7 @@ A native menu bar app, desktop widgets, and a floating overlay that track your C
 - **Dashboard.** A four-space window (Monitoring / History / Studio / Settings) with flippable tiles, 7-day sparklines, peak day, and a pacing-vs-equilibrium graph. Its blocks reorder and hide from Studio, like the popover and the menu bar.
 - **Two providers, one app.** Claude and OpenAI Codex are equals: the menu bar, the popover, the dashboard, widgets, notifications and History cover both. An All / Claude / Codex mode scopes every surface at once, All puts the two side by side, and each mode keeps its own layouts. Track only one and you never see a trace of the other.
 - **Every Claude plan.** On Claude Ultra, which has a weekly limit and no 5-hour window, the week takes the big dashboard card, every 5-hour slot in the popover and menu bar shows the week instead, and Studio says so.
+- **Meta Muse too.** Muse's 5-hour window and week sit next to the others in the menu bar, popover, dashboard, notifications, History and a Muse Usage widget, read through the Muse CLI's own `muse usage` command. TokenEater never touches your Meta login.
 - **Several Claude accounts.** Track another Claude Code login kept in its own `CLAUDE_CONFIG_DIR`, with a name and colour you choose, next to your main account in the menu bar, popover, dashboard, notifications and History. Your main account can live in a custom config folder too.
 - **History.** Combined Claude Code and Codex tokens from local session logs: a stacked chart by model, project ranking, session counts, and cache hit rate, filterable by Claude family or Codex model across 24h to 90d ranges. The History widget shows the combined daily totals.
 - **Widgets.** Native WidgetKit gauges, progress bars, and pacing, refreshed reactively, with a Codex Usage widget alongside the Claude ones and a Claude Account widget you point at any tracked account.
@@ -130,13 +131,21 @@ When Codex tracking is enabled, the app also reads the Codex CLI access token fr
 
 - `GET chatgpt.com/backend-api/wham/usage`, your Codex usage windows and credits
 
+When Muse tracking is enabled, TokenEater runs the Muse CLI's own read-only command, `muse usage --json`, with automatic updates turned off for that run. TokenEater never reads Muse's login: the CLI keeps it in your Keychain and refreshes it itself, makes its one request to Meta, and hands back only two percentages, two reset times and a tier name. Detecting Muse only checks that the `muse` executable and its login file exist, without opening the file.
+
 These usage and profile calls are read-only. TokenEater does not send messages, read conversations, or modify either account. Each access token is sent only to its own provider. TokenEater never writes to either provider's credentials and never refreshes their tokens: if one expires, open Claude Code or Codex (or run `codex login`) and it picks the new one up. API-key and keyring-only Codex logins are not supported in this version.
 
 Each additional Claude account is read the same way, from its own config folder and its own Keychain item, and only after you click Connect (see [Several Claude accounts](#several-claude-accounts-or-a-claude_config_dir)).
 
-Widgets read local JSON files with no network or Keychain access. The Codex widget reads `codex.json` for usage and `shared.json` for theme preferences; its cache contains no token, email, or account ID. The same goes for the per-account files (`shared-acct-*.json`) and for the diagnostic you copy from Settings: no email, account ID or organization. The account names you choose are stored in `shared.json` so the Claude Account widget can list them, so pick names you are fine having on disk. History reads Claude Code and Codex local session logs without uploading them; Agent Watchers reads Claude Code sessions.
+Widgets read local JSON files with no network or Keychain access. The Codex widget reads `codex.json` for usage and `shared.json` for theme preferences; its cache contains no token, email, or account ID. The same goes for the per-account files (`shared-acct-*.json`) and for the diagnostic you copy from Settings: no email, account ID or organization. The account names you choose are stored in `shared.json` so the Claude Account widget can list them, so pick names you are fine having on disk. The Muse widget reads `muse.json`, which holds the same reduced answer and nothing else. History reads Claude Code, Codex and Muse local session logs without uploading them; Agent Watchers reads Claude Code sessions.
 
 Anthropic does not offer a third-party OAuth flow or scoped tokens yet, so reading the existing token is the only way an app like this can exist. If scoped tokens become available, TokenEater will adopt them immediately. The relevant code is short and auditable: keychain access in [`SecurityCLIReader.swift`](Shared/Services/SecurityCLIReader.swift) and [`TokenProvider.swift`](Shared/Services/TokenProvider.swift), the Claude calls in [`APIClient.swift`](Shared/Services/APIClient.swift), and Codex access in [`CodexAuthReader.swift`](Shared/Services/CodexAuthReader.swift) and [`CodexAPIClient.swift`](Shared/Services/CodexAPIClient.swift).
+
+## Muse setup
+
+Install Muse Code (`brew install --cask muse-code`) and sign in once with `muse login`. TokenEater turns Muse tracking on by itself on the first launch that finds both; otherwise switch it on under **Settings > Providers**, where the Muse card appears once Muse is installed. If Muse reports no usage yet, which is normal before your first turn in a new window, TokenEater keeps the last numbers and says so. API-key Muse logins have no subscription windows to track.
+
+History reads the token counts of every model call in Muse's session logs (`~/.local/share/muse/sessions`), sub-agents included. In **Edit Widgets > TokenEater**, add **Muse Usage** (small or medium).
 
 ## Codex setup and widgets
 

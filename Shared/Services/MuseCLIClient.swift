@@ -80,7 +80,7 @@ final class MuseCLIClient: MuseCLIClientProtocol, @unchecked Sendable {
     init(
         candidates: [String] = MuseCLIClient.defaultCandidates(),
         isExecutable: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
-        runner: @escaping Runner = MuseCLIClient.runProcess
+        runner: @escaping Runner = { try MuseCLIClient.runProcess(executable: $0, arguments: $1, timeout: $2) }
     ) {
         self.candidates = candidates
         self.isExecutable = isExecutable

@@ -1291,3 +1291,6 @@
 "popoverElement.museWeekly" = "Hebdo";
 "popoverElement.museSessionPacing" = "Rythme session";
 "popoverElement.museWeeklyPacing" = "Rythme hebdo";
+"widget.gallery.muse" = "Utilisation Muse";
+"widget.description.muse" = "Limites Muse, rythme et délais de réinitialisation.";
+"widget.muse.disabled" = "Muse est désactivé dans TokenEater";

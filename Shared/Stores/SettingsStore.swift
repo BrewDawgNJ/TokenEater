@@ -1215,7 +1215,9 @@ final class SettingsStore: ObservableObject {
             // window-based provider starts from Codex's cells, mapped onto
             // its own kinds.
             let template = PopoverBuiltinTemplate.sideBySide.composition
-            let source = provider == .muse ? template.mappingWindowCells(from: .codex, to: provider) : template
+            let source = provider.isWindowBased && provider != .codex
+                ? template.mappingWindowCells(from: .codex, to: provider)
+                : template
             seeded.elements = source.elements
                 .filter { mode.shows($0.kind.provider) }
         }

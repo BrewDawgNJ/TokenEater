@@ -5,6 +5,8 @@ protocol TokenFileMonitorProtocol {
     func startMonitoring()
     func stopMonitoring()
     var codexAuthChanged: AnyPublisher<Void, Never> { get }
+    /// Muse's login record was written (`muse login`, `muse logout`).
+    var museAuthChanged: AnyPublisher<Void, Never> { get }
     /// The main account's credentials changed.
     var tokenChanged: AnyPublisher<Void, Never> { get }
     /// An added Claude account's credentials file changed.

@@ -51,13 +51,23 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     enum Source: Sendable {
         case claude
         case codex
+        case muse
 
         var provider: MetricProvider {
             switch self {
             case .claude: return .claude
             case .codex:  return .codex
+            case .muse:   return .muse
             }
         }
+    }
+
+    /// Where Muse keeps its session logs: `$XDG_DATA_HOME/muse/sessions`,
+    /// else `~/.local/share/muse/sessions`.
+    static func museSessionsURL(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        let data = environment["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? ClaudeConfigDirResolver.realHome() + "/.local/share"
+        return URL(fileURLWithPath: data).appendingPathComponent("muse/sessions")
     }
 
     private let source: Source
@@ -95,6 +105,11 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
             self.rootsProvider = rootsProvider ?? { roots }
             persistedCacheURL = cacheURL ?? Self.cacheURL.deletingLastPathComponent()
                 .appendingPathComponent("codex-history-cache.json")
+        case .muse:
+            let root = rootURL ?? Self.museSessionsURL()
+            self.rootsProvider = rootsProvider ?? { [root] }
+            persistedCacheURL = cacheURL ?? Self.cacheURL.deletingLastPathComponent()
+                .appendingPathComponent("muse-history-cache.json")
         }
     }
 
@@ -255,6 +270,10 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         if source == .codex {
             guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
             return try CodexHistoryParser.parse(content, path: url.path, mtime: mtime)
+        }
+        if source == .muse {
+            guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            return try MuseHistoryParser.parse(content, path: url.path, mtime: mtime)
         }
 
         // Cache miss: stream the file in blocks rather than reading it whole.

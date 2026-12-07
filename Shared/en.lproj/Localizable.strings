@@ -1291,3 +1291,6 @@
 "popoverElement.museWeekly" = "Weekly";
 "popoverElement.museSessionPacing" = "Session pacing";
 "popoverElement.museWeeklyPacing" = "Weekly pacing";
+"widget.gallery.muse" = "Muse Usage";
+"widget.description.muse" = "Muse usage windows, pacing, and reset countdowns.";
+"widget.muse.disabled" = "Muse is off in TokenEater";

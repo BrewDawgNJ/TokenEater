@@ -305,6 +305,7 @@ struct CopyDiagnosticButton: View {
                 usageStore: accountsStore.mainStore,
                 settingsStore: settingsStore,
                 codexStore: codexStore,
+                museStore: museStore,
                 accounts: accountsStore
             )
             let pasteboard = NSPasteboard.general

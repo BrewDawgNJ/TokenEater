@@ -1,7 +1,7 @@
 import Foundation
 
-/// Claude history, every tracked account's, plus Codex history when the user
-/// is tracking Codex.
+/// Claude history, every tracked account's, plus Codex and Muse history when
+/// the user is tracking them.
 ///
 /// Three rules the legs do not share. The Claude legs are one per tracked
 /// account, paused ones included since their transcripts are local, and are
@@ -16,9 +16,15 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
     private let claudeLegs: @Sendable () -> [SessionHistoryServiceProtocol]
     private let codex: SessionHistoryServiceProtocol
     private let isCodexEnabled: @Sendable () -> Bool
+    private let muse: SessionHistoryServiceProtocol
+    private let isMuseEnabled: @Sendable () -> Bool
 
     static let codexEnabledDefault: @Sendable () -> Bool = {
         UserDefaults.standard.object(forKey: "codexEnabled") as? Bool ?? false
+    }
+
+    static let museEnabledDefault: @Sendable () -> Bool = {
+        UserDefaults.standard.object(forKey: "museEnabled") as? Bool ?? false
     }
 
     /// - Parameters:
@@ -29,8 +35,12 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
         claudeRoots: @escaping @Sendable () -> [ClaudeHistoryRoot] = { CombinedSessionHistoryService.trackedClaudeRoots() },
         accountFilter: AccountID? = nil,
         codex: SessionHistoryServiceProtocol = SessionHistoryService(source: .codex),
-        isCodexEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.codexEnabledDefault
+        isCodexEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.codexEnabledDefault,
+        muse: SessionHistoryServiceProtocol = SessionHistoryService(source: .muse),
+        isMuseEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.museEnabledDefault
     ) {
+        self.muse = muse
+        self.isMuseEnabled = isMuseEnabled
         self.claudeLegs = {
             claudeRoots()
                 .filter { accountFilter == nil || $0.account == accountFilter }
@@ -44,8 +54,12 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
     init(
         claude: SessionHistoryServiceProtocol,
         codex: SessionHistoryServiceProtocol = SessionHistoryService(source: .codex),
-        isCodexEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.codexEnabledDefault
+        isCodexEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.codexEnabledDefault,
+        muse: SessionHistoryServiceProtocol = SessionHistoryService(source: .muse),
+        isMuseEnabled: @escaping @Sendable () -> Bool = CombinedSessionHistoryService.museEnabledDefault
     ) {
+        self.muse = muse
+        self.isMuseEnabled = isMuseEnabled
         self.claudeLegs = { [claude] }
         self.codex = codex
         self.isCodexEnabled = isCodexEnabled
@@ -70,8 +84,9 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
     func loadHistory(range: HistoryRange) async throws -> [HistoryBucket] {
         let legs = claudeLegs()
         async let claudeBuckets = Self.claude(legs) { try await $0.loadHistory(range: range) }
-        let codexBuckets = try await optionalCodex { try await self.codex.loadHistory(range: range) } ?? []
-        let buckets = try await claudeBuckets.flatMap { $0 } + codexBuckets
+        let codexBuckets = try await optional(isCodexEnabled) { try await self.codex.loadHistory(range: range) } ?? []
+        let museBuckets = try await optional(isMuseEnabled) { try await self.muse.loadHistory(range: range) } ?? []
+        let buckets = try await claudeBuckets.flatMap { $0 } + codexBuckets + museBuckets
         try Task.checkCancellation()
         return Dictionary(buckets.map { ($0.date, $0) }, uniquingKeysWith: {
             HistoryBucket.merging($0, $1, date: $0.date)
@@ -81,10 +96,14 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
     func loadPreviousPeriodActiveTokens(range: HistoryRange) async throws -> [MetricProvider: Int] {
         let legs = claudeLegs()
         async let claudeTotals = Self.claude(legs) { try await $0.loadPreviousPeriodActiveTokens(range: range) }
-        let codexTotals = try await optionalCodex {
+        let codexTotals = try await optional(isCodexEnabled) {
             try await self.codex.loadPreviousPeriodActiveTokens(range: range)
         } ?? [:]
-        return try await claudeTotals.reduce(codexTotals) { $0.merging($1) { $0 + $1 } }
+        let museTotals = try await optional(isMuseEnabled) {
+            try await self.muse.loadPreviousPeriodActiveTokens(range: range)
+        } ?? [:]
+        let windowTotals = codexTotals.merging(museTotals) { $0 + $1 }
+        return try await claudeTotals.reduce(windowTotals) { $0.merging($1) { $0 + $1 } }
     }
 
     /// Runs the Claude legs one after the other: each one already parses its
@@ -111,10 +130,11 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
         return results
     }
 
-    /// Runs a Codex leg when tracking is on, swallowing its failure. Only
-    /// cancellation propagates, so an aborted reload still aborts.
-    private func optionalCodex<T>(_ work: () async throws -> T) async throws -> T? {
-        guard isCodexEnabled() else { return nil }
+    /// Runs a window-based provider's leg (Codex, Muse) when tracking is on,
+    /// swallowing its failure. Only cancellation propagates, so an aborted
+    /// reload still aborts.
+    private func optional<T>(_ isEnabled: @Sendable () -> Bool, _ work: () async throws -> T) async throws -> T? {
+        guard isEnabled() else { return nil }
         do { return try await work() }
         catch is CancellationError { throw CancellationError() }
         catch { return nil }

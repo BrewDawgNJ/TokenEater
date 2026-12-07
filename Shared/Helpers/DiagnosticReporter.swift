@@ -13,6 +13,7 @@ enum DiagnosticReporter {
         usageStore: UsageStore,
         settingsStore: SettingsStore,
         codexStore: CodexUsageStore? = nil,
+        museStore: MuseUsageStore? = nil,
         accounts: AccountsStoreProtocol? = nil,
         home: String = ClaudeConfigDirResolver.realHome()
     ) -> String {
@@ -22,6 +23,7 @@ enum DiagnosticReporter {
         let apiError = apiErrorSection(usageStore.lastAPIError)
         let extraAccounts = accounts.map { accountsSection($0, home: home) } ?? ""
         let codex = codexStore.map { codexSection($0) } ?? ""
+        let muse = museStore.map { museSection($0) } ?? ""
 
         return """
         ## TokenEater diagnostic
@@ -37,6 +39,8 @@ enum DiagnosticReporter {
         \(extraAccounts)
 
         \(codex)
+
+        \(muse)
         """
     }
 
@@ -208,6 +212,38 @@ enum DiagnosticReporter {
         - Retry-after deadline: \(formatDate(store.retryAfterDate, relative: true) ?? "-")
         - Last HTTP status: \(store.lastAPIError?.httpStatusCode.map(String.init) ?? "-")
         - Last API error timestamp: \(formatDate(store.lastAPIError?.timestamp, relative: false) ?? "-")
+        \(windows)
+        """
+    }
+
+    /// Muse's state as TokenEater knows it: no email, no account id (the CLI
+    /// never hands those over), the tier id, the CLI's own reason for an
+    /// empty answer, and the last CLI failure.
+    @MainActor
+    private static func museSection(_ store: MuseUsageStore) -> String {
+        let auth: String
+        switch store.authState {
+        case .notInstalled: auth = "notInstalled"
+        case .unknown: auth = "unknown"
+        case .notLoggedIn: auth = "notLoggedIn"
+        case .untrackable(let reason): auth = "untrackable(\(reason))"
+        case .subscribed: auth = "subscribed"
+        }
+        let windows = store.windows.map {
+            "- \($0.kind.rawValue): \($0.pct)%, duration \(Int($0.windowDuration))s, reset \(formatDate($0.resetDate, relative: false) ?? "-")"
+        }.joined(separator: "\n")
+        return """
+        **Muse**
+        - Enabled: \(store.isEnabled)
+        - Installed: \(store.isInstalled)
+        - Auth state: \(auth)
+        - Error state: \(errorStateName(store.errorState))
+        - Tier: \(store.tier ?? "-")
+        - Refresh speed: \(speedName(store.currentSpeed))
+        - Effective interval: \(Int(store.effectiveInterval))s
+        - Last successful update: \(formatDate(store.lastUpdate, relative: true) ?? "never")
+        - Retry-after deadline: \(formatDate(store.retryAfterDate, relative: true) ?? "-")
+        - Last CLI error: \(store.lastAPIError?.underlyingError ?? "-")
         \(windows)
         """
     }
