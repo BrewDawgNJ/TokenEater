@@ -413,7 +413,10 @@ struct MonitoringView: View {
                     })
             }
         case (.windows, .codex), (.windows, .muse):
-            if let store = windowStores.store(for: provider) {
+            // Same rule as Claude's: a plan whose only window is the one the
+            // hero shows leaves the grid empty, and an empty grid still takes
+            // a slot in the section's stack, doubling the gap under the hero.
+            if let store = windowStores.store(for: provider), !gridWindows(of: store).isEmpty {
                 grid(of: gridWindows(of: store)
                     .map { window in
                         labelled(TileDescriptor(
