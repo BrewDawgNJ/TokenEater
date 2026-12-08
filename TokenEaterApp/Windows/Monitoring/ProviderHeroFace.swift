@@ -97,6 +97,14 @@ struct ProviderHeroFace: View {
             face(ring: .large, resetWords: false)
             face(ring: .medium, resetWords: false)
             face(ring: .small, resetWords: false)
+            if namesResetDay {
+                // A week's reset line names its day and time, which can
+                // leave no room for even the small ring in a dense row of
+                // sections. The time goes before the ring does: the day and
+                // the countdown ("6d 9h · Mon") still say when it resets.
+                face(ring: .medium, resetWords: false, dayOnly: true)
+                face(ring: .small, resetWords: false, dayOnly: true)
+            }
             face(ring: .none, resetWords: true)
         }
     }
@@ -109,7 +117,7 @@ struct ProviderHeroFace: View {
 
     /// - Parameter resetWords: whether the reset line starts with its
     ///   "resets in" words. Either way it sheds what does not fit.
-    private func face(ring: RingSize, resetWords: Bool) -> some View {
+    private func face(ring: RingSize, resetWords: Bool, dayOnly: Bool = false) -> some View {
         HStack(alignment: .center, spacing: ring.spacing) {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 // The provider mark stands where the status dot used to, so it
@@ -151,9 +159,9 @@ struct ProviderHeroFace: View {
                 } else {
                     ViewThatFits(in: .horizontal) {
                         if resetWords {
-                            resetLine(words: true, clock: true)
+                            resetLine(words: true, clock: true, dayOnly: dayOnly)
                         }
-                        resetLine(words: false, clock: true)
+                        resetLine(words: false, clock: true, dayOnly: dayOnly)
                         resetLine(words: false, clock: false)
                     }
                 }
@@ -203,22 +211,27 @@ struct ProviderHeroFace: View {
     /// keep or drop their "resets in" words together, whatever their own
     /// values (a "-" for a login with no numbers is much shorter than
     /// "3h43 · 15:20").
-    private func resetLine(words: Bool, clock: Bool) -> some View {
-        ZStack(alignment: .leading) {
+    /// - Parameter dayOnly: the reset's day without its time ("Mon"), for a
+    ///   card that names the day (`namesResetDay`) and has no room for both.
+    private func resetLine(words: Bool, clock: Bool, dayOnly: Bool = false) -> some View {
+        let template = dayOnly && namesResetDay ? Self.weekdayTemplate
+            : namesResetDay ? Self.weekdayClockTemplate : Self.clockTemplate
+        return ZStack(alignment: .leading) {
             resetLine(words: words, countdown: Self.countdownTemplate(for: resetText),
-                      clockTime: clock ? (namesResetDay ? Self.weekdayClockTemplate : Self.clockTemplate) : nil)
+                      clockTime: clock ? template : nil)
                 .hidden()
                 .accessibilityHidden(true)
             resetLine(words: words, countdown: resetText.isEmpty ? "-" : resetText,
-                      clockTime: clock ? resetClockTime : nil)
+                      clockTime: clock ? resetClockTime(dayOnly: dayOnly) : nil)
         }
     }
 
-    private var resetClockTime: String? {
+    private func resetClockTime(dayOnly: Bool) -> String? {
         guard let resetDate else { return nil }
-        return namesResetDay
-            ? resetDate.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-            : resetDate.formatted(.dateTime.hour().minute())
+        guard namesResetDay else { return resetDate.formatted(.dateTime.hour().minute()) }
+        return dayOnly
+            ? resetDate.formatted(.dateTime.weekday(.abbreviated))
+            : resetDate.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
     /// "LAST NUMBERS 2 days ago", re-read every minute so the age keeps up
@@ -261,6 +274,12 @@ struct ProviderHeroFace: View {
     private static let clockTemplate: String = {
         let late = DateComponents(calendar: .current, year: 2026, month: 1, day: 1, hour: 22, minute: 58)
         return (late.date ?? .now).formatted(.dateTime.hour().minute())
+    }()
+
+    /// The day alone ("Wed"), Wednesday being among the longest.
+    private static let weekdayTemplate: String = {
+        let late = DateComponents(calendar: .current, year: 2026, month: 1, day: 7, hour: 22, minute: 58)
+        return (late.date ?? .now).formatted(.dateTime.weekday(.abbreviated))
     }()
 
     /// The same with the day in front ("Wed 22:58"), Wednesday being among
