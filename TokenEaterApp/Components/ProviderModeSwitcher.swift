@@ -145,8 +145,13 @@ struct ProviderModeSwitcher: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                } else if size.showsLabel {
-                    Text(modeLabel(choice))
+                } else {
+                    if let hex = choice.mode.provider.flatMap({ settingsStore.providerIdentities.colorHex(for: $0) }) {
+                        AccountDot(colorHex: hex, size: size.dot)
+                    }
+                    if size.showsLabel {
+                        Text(modeLabel(choice))
+                    }
                 }
             }
             .modifier(ModePillChrome(size: size, isActive: isActive))
@@ -164,7 +169,7 @@ struct ProviderModeSwitcher: View {
     /// A pill's word: All, Claude, or a window provider under the name the
     /// user gave it in Settings > Providers ("Codex" when none).
     private func modeLabel(_ choice: ModeChoice) -> String {
-        choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel
+        choice.mode.provider.map { settingsStore.providerIdentities.name(for: $0) } ?? choice.mode.localizedLabel
     }
 
     /// The account a Claude pill stands for, once the pills need telling

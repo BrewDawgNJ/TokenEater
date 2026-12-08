@@ -20,7 +20,7 @@ struct MuseActivityCard: View {
     private var title: String {
         let label = String(localized: "dashboard.muse.lastFiveHours").uppercased()
         guard !columnHeaded else { return label }
-        return settingsStore.providerNames.name(for: .muse).uppercased() + " · " + label
+        return settingsStore.providerIdentities.name(for: .muse).uppercased() + " · " + label
     }
 
     var body: some View {

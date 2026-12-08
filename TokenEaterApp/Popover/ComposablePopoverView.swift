@@ -423,7 +423,10 @@ private struct WindowProviderSectionHeader<Store: WindowedUsageStore & Observabl
         HStack(spacing: 5) {
             ProviderGlyph(provider: store.provider, size: 9)
                 .foregroundStyle(.white.opacity(0.6))
-            Text(settingsStore.providerNames.name(for: store.provider))
+            if let hex = settingsStore.providerIdentities.colorHex(for: store.provider) {
+                AccountDot(colorHex: hex, size: 7)
+            }
+            Text(settingsStore.providerIdentities.name(for: store.provider))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)

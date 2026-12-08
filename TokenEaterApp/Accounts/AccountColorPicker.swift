@@ -15,6 +15,13 @@ struct AccountColorPicker: View {
     /// one of them is flagged, since a dot that looks like a warning next to
     /// a value invites a misreading.
     var riskColors: [String] = []
+    /// Offers "no colour" first, selected while `colorHex` is empty: a
+    /// provider (Codex, Muse, Antigravity) wears none until given one, where
+    /// an account always wears one.
+    var allowsNone = false
+    /// What a pick close to a taken colour warns. An account's look-alike
+    /// matters in the menu bar, a provider's on its marks.
+    var alikeWarning: String.LocalizationValue = "accounts.color.alike"
 
     /// The system picker's own value. Local state, pushed to `colorHex` on
     /// change, so no hand-made binding is needed.
@@ -30,7 +37,7 @@ struct AccountColorPicker: View {
         VStack(alignment: .leading, spacing: 6) {
             swatches
             if let selected, AccountPalette.looksLikeAny(selected, of: taken) {
-                warning("accounts.color.alike")
+                warning(alikeWarning)
             }
             if isCustom, let selected, AccountPalette.resemblesRiskColor(selected, riskColors: riskColors) {
                 warning("accounts.color.nearRisk")
@@ -47,6 +54,9 @@ struct AccountColorPicker: View {
 
     private var swatches: some View {
         HStack(spacing: 7) {
+            if allowsNone {
+                noneSwatch
+            }
             ForEach(AccountPalette.presets, id: \.self) { hex in
                 swatch(hex)
             }
@@ -71,6 +81,29 @@ struct AccountColorPicker: View {
             let hex = (NSColor(picked).usingColorSpace(.sRGB) ?? NSColor(picked)).hexString()
             if hex != selected { colorHex = hex }
         }
+    }
+
+    private var noneSwatch: some View {
+        Button {
+            colorHex = ""
+        } label: {
+            ZStack {
+                Circle()
+                    .stroke(selected == nil ? DS.Palette.textPrimary.opacity(0.85) : .clear, lineWidth: 1.5)
+                    .frame(width: 22, height: 22)
+                Circle()
+                    .strokeBorder(DS.Palette.textTertiary, lineWidth: 1)
+                    .frame(width: 16, height: 16)
+                Rectangle()
+                    .fill(DS.Palette.textTertiary)
+                    .frame(width: 1, height: 16)
+                    .rotationEffect(.degrees(45))
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(String(localized: "providers.color.none"))
+        .accessibilityLabel(Text("providers.color.none"))
     }
 
     private func swatch(_ hex: String) -> some View {

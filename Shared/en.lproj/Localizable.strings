@@ -986,8 +986,9 @@
 "notif.body.fable.green.fallback" = "Fable refilled, you're back";
 
 "settings.providers.title" = "Providers";
-"settings.providers.name" = "Shown as";
-"settings.providers.name.help" = "The name this provider goes by on the dashboard, the mode pills, the popover, its notifications and its widget. Leave it empty to keep its own.";
+"providers.color.none" = "No colour";
+"providers.color.alike" = "A Claude account or another provider wears this colour or one close to it: their marks would look alike.";
+"providers.shownAs" = "Shown as %@";
 "codex.status.notInstalled" = "Codex CLI not found";
 "codex.status.noCredentials" = "No file-backed Codex login found. Keychain-stored and API key logins are not supported yet.";
 "codex.status.apiKey" = "API-key mode: no usage limits to track";

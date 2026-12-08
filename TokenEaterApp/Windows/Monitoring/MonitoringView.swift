@@ -368,10 +368,16 @@ struct MonitoringView: View {
                 }
             }
         case .codex, .muse, .antigravity:
-            let name = settingsStore.providerNames.name(for: column.provider)
+            let identity = settingsStore.providerIdentities
+            let name = identity.name(for: column.provider)
             DashboardColumnHeader(title: name, hoverText: name) {
-                ProviderGlyph(provider: column.provider, size: 11)
-                    .foregroundStyle(DS.Palette.textTertiary)
+                HStack(spacing: 5) {
+                    ProviderGlyph(provider: column.provider, size: 11)
+                        .foregroundStyle(DS.Palette.textTertiary)
+                    if let hex = identity.colorHex(for: column.provider) {
+                        AccountDot(colorHex: hex, size: 9)
+                    }
+                }
             }
         }
     }
@@ -636,7 +642,7 @@ struct MonitoringView: View {
     /// Claude accounts run, the account's own name, since every Claude
     /// column draws with Claude's provider.
     private func columnName(for provider: MetricProvider) -> String {
-        guard provider == .claude else { return settingsStore.providerNames.label(for: provider) }
+        guard provider == .claude else { return settingsStore.providerIdentities.label(for: provider) }
         return accountName ?? provider.displayName
     }
 

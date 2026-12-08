@@ -89,11 +89,12 @@ struct ProvidersSectionView: View {
                             && !codexStore.authState.isExpired(),
                         status: codexStore.connectionStatus,
                         lockedReason: lockedReason(for: .codex),
+                        editsIdentity: true,
+                        customName: settingsStore.providerIdentities.customName(.codex),
+                        colorHex: settingsStore.providerIdentities.colorHex(for: .codex),
                         enabled: $settingsStore.codexEnabled
                     ) {
                         codexActions
-                    } footer: {
-                        ProviderNameRow(provider: .codex)
                     }
                     resultLine(codexResult?.message, success: codexResult?.success ?? false)
                 }
@@ -110,11 +111,12 @@ struct ProvidersSectionView: View {
                             && museStore.errorState == .none,
                         status: museStore.connectionStatus,
                         lockedReason: lockedReason(for: .muse),
+                        editsIdentity: true,
+                        customName: settingsStore.providerIdentities.customName(.muse),
+                        colorHex: settingsStore.providerIdentities.colorHex(for: .muse),
                         enabled: $settingsStore.museEnabled
                     ) {
                         museActions
-                    } footer: {
-                        ProviderNameRow(provider: .muse)
                     }
                     resultLine(museResult?.message, success: museResult?.success ?? false)
                 }
@@ -127,11 +129,12 @@ struct ProvidersSectionView: View {
                             && antigravityStore.errorState == .none,
                         status: antigravityStore.connectionStatus,
                         lockedReason: lockedReason(for: .antigravity),
+                        editsIdentity: true,
+                        customName: settingsStore.providerIdentities.customName(.antigravity),
+                        colorHex: settingsStore.providerIdentities.colorHex(for: .antigravity),
                         enabled: $settingsStore.antigravityEnabled
                     ) {
                         antigravityActions
-                    } footer: {
-                        ProviderNameRow(provider: .antigravity)
                     }
                     resultLine(antigravityResult?.message, success: antigravityResult?.success ?? false)
                 }

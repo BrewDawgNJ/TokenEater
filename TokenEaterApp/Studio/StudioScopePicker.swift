@@ -28,6 +28,11 @@ struct StudioScopePicker: View {
 
     private var choices: [ModeChoice] { settingsStore.modeChoices }
 
+    /// All, Claude, or a window provider under the name the user gave it.
+    private func scopeLabel(_ choice: ModeChoice) -> String {
+        choice.mode.provider.map { settingsStore.providerIdentities.name(for: $0) } ?? choice.mode.localizedLabel
+    }
+
     var body: some View {
         if choices.count > 1 {
             HStack(spacing: DS.Spacing.sm) {
@@ -90,7 +95,10 @@ struct StudioScopePicker: View {
                             .lineLimit(1)
                     }
                 } else {
-                    Text((choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel))
+                    if let hex = choice.mode.provider.flatMap({ settingsStore.providerIdentities.colorHex(for: $0) }) {
+                        AccountDot(colorHex: hex, size: 8)
+                    }
+                    Text(scopeLabel(choice))
                 }
             }
             // Bigger than the header switcher on purpose. This one is a
@@ -119,7 +127,7 @@ struct StudioScopePicker: View {
         // The full name for the narrow variant, nothing for the plain pills,
         // which carry their whole label already.
         .help(account?.name ?? "")
-        .accessibilityLabel(account?.name ?? (choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel))
+        .accessibilityLabel(account?.name ?? scopeLabel(choice))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 }

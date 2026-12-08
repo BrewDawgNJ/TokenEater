@@ -86,7 +86,7 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
             zone: window?.pacing?.zone,
             resetText: isResetPending ? (window?.relativeReset ?? "") : "",
             resetDate: isResetPending ? window?.resetDate : nil,
-            name: settingsStore.providerNames.custom(store.provider)
+            name: settingsStore.providerIdentities.customName(store.provider)
         )
         .padding(DS.Spacing.lg)
         .frame(height: 200)
@@ -122,7 +122,7 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(settingsStore.providerNames.name(for: store.provider)) \(window?.label ?? "") \(pct)%"))
+        .accessibilityLabel(Text("\(settingsStore.providerIdentities.name(for: store.provider)) \(window?.label ?? "") \(pct)%"))
     }
 }
 

@@ -24,8 +24,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// `tokeneater://open` opens the dashboard; a `section` query
+    /// (`?section=settings.providers`, the widgets' `?section=monitoring`)
+    /// opens it there, parsed by `NavigationTarget.parse`.
     @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
-        NotificationCenter.default.post(name: .openDashboard, object: nil)
+        let section = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue
+            .flatMap(URLComponents.init(string:))?
+            .queryItems?.first { $0.name == "section" }?.value
+        NotificationCenter.default.post(name: .openDashboard, object: nil,
+                                        userInfo: section.map { ["section": $0] })
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

@@ -151,18 +151,18 @@ final class NotificationService: NotificationServiceProtocol {
     /// The names the user gave the window providers, read when an alert is
     /// built so a rename shows on the next one. A Codex, Muse or Antigravity
     /// alert's subtitle is that name, else the company's ("OpenAI").
-    private let providerNames: () -> ProviderNames
+    private let providerIdentities: () -> ProviderIdentities
 
     init(
         center: NotificationCenterProtocol = LiveNotificationCenter(),
         stateStore: NotificationStateStore = UserDefaultsNotificationStateStore(),
         scope: NotificationScope = .main,
-        providerNames: @escaping () -> ProviderNames = { ProviderNames.load() }
+        providerIdentities: @escaping () -> ProviderIdentities = { ProviderIdentities.load() }
     ) {
         self.center = center
         self.state = stateStore
         self.scope = scope
-        self.providerNames = providerNames
+        self.providerIdentities = providerIdentities
     }
 
     func setupDelegate() {
@@ -210,7 +210,7 @@ final class NotificationService: NotificationServiceProtocol {
         let content = UNMutableNotificationContent()
         content.sound = .default
         if let provider {
-            content.subtitle = provider == .claude ? provider.displayName : providerNames().label(for: provider)
+            content.subtitle = provider == .claude ? provider.displayName : providerIdentities().label(for: provider)
             content.threadIdentifier = provider.rawValue
             if scoped, provider == .claude {
                 let scope = explicitScope ?? self.scope

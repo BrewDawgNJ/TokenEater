@@ -986,8 +986,9 @@
 "notif.body.fable.green.fallback" = "Fable rechargé, t'es de retour";
 
 "settings.providers.title" = "Fournisseurs";
-"settings.providers.name" = "Affiché comme";
-"settings.providers.name.help" = "Le nom de ce provider sur le dashboard, les pastilles de mode, le popover, ses notifications et son widget. Laisse vide pour garder le sien.";
+"providers.color.none" = "Aucune couleur";
+"providers.color.alike" = "Un compte Claude ou un autre provider porte cette couleur ou une couleur proche : leurs marques se ressembleraient.";
+"providers.shownAs" = "Affiché comme %@";
 "codex.status.notInstalled" = "Codex CLI introuvable";
 "codex.status.noCredentials" = "Aucune connexion Codex dans un fichier. Les connexions stockées dans le trousseau et par clé API ne sont pas encore prises en charge.";
 "codex.status.apiKey" = "Mode clé API : aucune limite à suivre";

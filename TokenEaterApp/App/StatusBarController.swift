@@ -200,10 +200,10 @@ final class StatusBarController: NSObject {
 
         // A rename in Settings > Providers reaches each window provider's
         // widget file through its store.
-        settingsStore.$providerNames
+        settingsStore.$providerIdentities
             .removeDuplicates()
             .sink { [weak self] names in
-                self?.applyProviderNames(names)
+                self?.applyProviderIdentities(names)
             }
             .store(in: &cancellables)
 
@@ -427,14 +427,14 @@ final class StatusBarController: NSObject {
         })
     }
 
-    private func applyProviderNames(_ names: ProviderNames) {
-        codexStore.displayName = names.custom(.codex)
-        museStore.displayName = names.custom(.muse)
-        antigravityStore.displayName = names.custom(.antigravity)
+    private func applyProviderIdentities(_ names: ProviderIdentities) {
+        codexStore.displayName = names.customName(.codex)
+        museStore.displayName = names.customName(.muse)
+        antigravityStore.displayName = names.customName(.antigravity)
     }
 
     private func bootstrapRefresh() {
-        applyProviderNames(settingsStore.providerNames)
+        applyProviderIdentities(settingsStore.providerIdentities)
         codexStore.proxyConfig = settingsStore.proxyConfig
         codexStore.pacingMargin = settingsStore.pacingMargin
         codexStore.pacingSchedule = settingsStore.pacingSchedule

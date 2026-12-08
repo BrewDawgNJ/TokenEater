@@ -794,7 +794,7 @@ private struct PlanBadgeCell: View {
                     if showsPlans { Text(codexStore.planType.displayLabel) }
                 }
                 .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
-                .help(settingsStore.providerNames.name(for: .codex) + " · " + codexStore.planType.displayLabel)
+                .help(settingsStore.providerIdentities.name(for: .codex) + " · " + codexStore.planType.displayLabel)
             }
             if visible.contains(.muse), let plan = museStore.planLabel {
                 HStack(spacing: 3) {
@@ -802,7 +802,7 @@ private struct PlanBadgeCell: View {
                     if showsPlans { Text(plan) }
                 }
                 .modifier(PlanCapsule(tint: MuseUsageStore.badgeTint))
-                .help(settingsStore.providerNames.name(for: .muse) + " · " + plan)
+                .help(settingsStore.providerIdentities.name(for: .muse) + " · " + plan)
             }
         }
         .fixedSize()

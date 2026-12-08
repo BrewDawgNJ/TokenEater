@@ -22,6 +22,14 @@ struct ProviderCard<Action: View, Footer: View>: View {
     let status: String
     /// Non-empty disables the switch and says why, for the last provider on.
     var lockedReason: String
+    /// A window provider's card carries the "…" menu with "Name and colour…"
+    /// (`ProviderIdentityMenu`), like a Claude account's row; Claude's card
+    /// does not, its accounts carrying their own.
+    var editsIdentity: Bool
+    /// What the user named the provider, shown beside the card's name.
+    var customName: String?
+    /// The colour the user gave the provider, as a dot before its name.
+    var colorHex: String?
     @Binding var enabled: Bool
     let action: () -> Action
     /// Under the chips and the action, inside the card: what belongs to the
@@ -35,6 +43,9 @@ struct ProviderCard<Action: View, Footer: View>: View {
         isLive: Bool,
         status: String,
         lockedReason: String = "",
+        editsIdentity: Bool = false,
+        customName: String? = nil,
+        colorHex: String? = nil,
         enabled: Binding<Bool>,
         @ViewBuilder action: @escaping () -> Action,
         @ViewBuilder footer: @escaping () -> Footer
@@ -45,6 +56,9 @@ struct ProviderCard<Action: View, Footer: View>: View {
         self.isLive = isLive
         self.status = status
         self.lockedReason = lockedReason
+        self.editsIdentity = editsIdentity
+        self.customName = customName
+        self.colorHex = colorHex
         self._enabled = enabled
         self.action = action
         self.footer = footer
@@ -101,9 +115,25 @@ struct ProviderCard<Action: View, Footer: View>: View {
             }
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(DS.Palette.textPrimary)
+                HStack(spacing: 5) {
+                    if let colorHex {
+                        AccountDot(colorHex: colorHex, size: 9)
+                    }
+                    Text(name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DS.Palette.textPrimary)
+                        .lineLimit(1)
+                    if let customName {
+                        Text(customName)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(DS.Palette.textSecondary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.07)))
+                            .help(String(format: String(localized: "providers.shownAs"), customName))
+                    }
+                }
                 Text(isEnabled ? lead : String(localized: "settings.providers.off"))
                     .font(.system(size: 11))
                     .foregroundStyle(isLive ? DS.Palette.brandPrimary.opacity(0.9) : DS.Palette.textSecondary)
@@ -120,6 +150,9 @@ struct ProviderCard<Action: View, Footer: View>: View {
                 .disabled(!lockedReason.isEmpty)
                 .opacity(lockedReason.isEmpty ? 1 : 0.45)
                 .help(lockedReason)
+            if editsIdentity {
+                ProviderIdentityMenu(provider: provider)
+            }
         }
     }
 
@@ -169,6 +202,9 @@ extension ProviderCard where Footer == EmptyView {
         isLive: Bool,
         status: String,
         lockedReason: String = "",
+        editsIdentity: Bool = false,
+        customName: String? = nil,
+        colorHex: String? = nil,
         enabled: Binding<Bool>,
         @ViewBuilder action: @escaping () -> Action
     ) {
@@ -179,6 +215,9 @@ extension ProviderCard where Footer == EmptyView {
             isLive: isLive,
             status: status,
             lockedReason: lockedReason,
+            editsIdentity: editsIdentity,
+            customName: customName,
+            colorHex: colorHex,
             enabled: enabled,
             action: action,
             footer: { EmptyView() }

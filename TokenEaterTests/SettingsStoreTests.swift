@@ -7,7 +7,7 @@ private let settingsKeys = [
     "hasCompletedOnboarding", "proxyEnabled", "proxyHost", "proxyPort",
     "overlayEnabled", "watcherStyle", "watcherScanInterval", "watcherVisibility",
     "outageMonitoringEnabled", "statusPollInterval", "statusShowMenuBarBadge",
-    "notifVendorDegraded", "notifVendorRestored", "providerNames"
+    "notifVendorDegraded", "notifVendorRestored", "providerNames", "providerColors"
 ]
 
 private func cleanDefaults() {
@@ -307,22 +307,27 @@ struct SettingsStoreTests {
         #expect(reloaded.statusPollInterval == 900)
     }
 
-    // MARK: - Provider names
+    // MARK: - Provider names and colours
 
-    @Test("a provider's name is kept across launches, and clearing it gives the default back")
-    func providerNamePersists() {
+    @Test("a provider's name and colour are kept across launches, and clearing them gives the defaults back")
+    func providerIdentityPersists() {
         let (store, notif, tp) = makeStore()
-        #expect(store.providerNames.name(for: .codex) == "Codex")
+        #expect(store.providerIdentities.name(for: .codex) == "Codex")
         store.setProviderName("  GPT Work  ", for: .codex)
-        #expect(store.providerNames.name(for: .codex) == "GPT Work")
+        store.setProviderColor("#34a853", for: .codex)
+        #expect(store.providerIdentities.name(for: .codex) == "GPT Work")
 
         let reloaded = SettingsStore(notificationService: notif, tokenProvider: tp)
-        #expect(reloaded.providerNames.name(for: .codex) == "GPT Work")
-        #expect(reloaded.providerNames.name(for: .muse) == "Muse")
+        #expect(reloaded.providerIdentities.name(for: .codex) == "GPT Work")
+        #expect(reloaded.providerIdentities.colorHex(for: .codex) == "#34A853")
+        #expect(reloaded.providerIdentities.name(for: .muse) == "Muse")
 
         reloaded.setProviderName("", for: .codex)
-        #expect(reloaded.providerNames.custom(.codex) == nil)
-        #expect(UserDefaults.standard.dictionary(forKey: ProviderNames.storageKey)?.isEmpty == true)
+        reloaded.setProviderColor(nil, for: .codex)
+        #expect(reloaded.providerIdentities.customName(.codex) == nil)
+        #expect(reloaded.providerIdentities.colorHex(for: .codex) == nil)
+        #expect(UserDefaults.standard.dictionary(forKey: ProviderIdentities.namesKey)?.isEmpty == true)
+        #expect(UserDefaults.standard.dictionary(forKey: ProviderIdentities.colorsKey)?.isEmpty == true)
     }
 
 }

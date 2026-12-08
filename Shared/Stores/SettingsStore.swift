@@ -160,20 +160,28 @@ final class SettingsStore: ObservableObject {
     static let homeLayoutKey = "dashboardLayout"
     static let sectionOrderKey = "sectionOrder"
 
-    // MARK: - Provider names
+    // MARK: - Provider names and colours
 
-    /// The names the user gave Codex, Muse and Antigravity in Settings >
-    /// Providers. Read through `providerNames.name(for:)` or `label(for:)`.
-    @Published private(set) var providerNames: ProviderNames {
-        didSet { UserDefaults.standard.set(providerNames.stored, forKey: ProviderNames.storageKey) }
+    /// The names and colours the user gave Codex, Muse and Antigravity from
+    /// their cards' "Name and colour…" in Settings > Providers.
+    @Published private(set) var providerIdentities: ProviderIdentities {
+        didSet { providerIdentities.save() }
     }
 
     /// Renames a window provider; an empty name gives it back its own.
     func setProviderName(_ name: String, for provider: MetricProvider) {
-        var next = providerNames
-        next.set(name, for: provider)
-        guard next != providerNames else { return }
-        providerNames = next
+        var next = providerIdentities
+        next.setName(name, for: provider)
+        guard next != providerIdentities else { return }
+        providerIdentities = next
+    }
+
+    /// Gives a window provider a colour, or takes it off with nil.
+    func setProviderColor(_ hex: String?, for provider: MetricProvider) {
+        var next = providerIdentities
+        next.setColor(hex, for: provider)
+        guard next != providerIdentities else { return }
+        providerIdentities = next
     }
 
     /// Every tracked account and Codex, in the order the user gave them,
@@ -942,7 +950,7 @@ final class SettingsStore: ObservableObject {
         self.homeLayout = UserDefaults.standard.string(forKey: Self.homeLayoutKey)
             .flatMap(HomeLayout.init(rawValue:)) ?? .auto
         self.sectionOrder = UserDefaults.standard.stringArray(forKey: Self.sectionOrderKey) ?? []
-        self.providerNames = ProviderNames.load()
+        self.providerIdentities = ProviderIdentities.load()
         self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)
