@@ -1151,9 +1151,12 @@
 "dashboard.layout.auto" = "Auto";
 "dashboard.layout.oneColumn" = "Une colonne";
 "dashboard.layout.twoColumns" = "Deux colonnes";
-"dashboard.layout.auto.help" = "Une section prend toute la page, deux se placent côte à côte, à partir de trois elles s'empilent.";
+"dashboard.layout.auto.help" = "Une section occupe la page ; jusqu'à cinq se placent côte à côte si elles tiennent sur une ligne ; sinon elles s'empilent.";
 "dashboard.layout.oneColumn.help" = "Les sections s'empilent l'une sous l'autre, sur toute la largeur.";
-"dashboard.layout.twoColumns.help" = "Les sections vont par deux, dans l'ordre. Une fenêtre étroite les empile quand même.";
+"dashboard.layout.threeColumns" = "Trois colonnes";
+"dashboard.layout.fourColumns" = "Quatre colonnes";
+"dashboard.layout.fiveColumns" = "Cinq colonnes";
+"dashboard.layout.columns.help" = "Jusqu'à %d sections par ligne, dans l'ordre. Une fenêtre plus étroite en met moins par ligne.";
 "dashboard.order.label" = "Ordre des sections";
 "dashboard.order.up" = "Monter";
 "dashboard.order.down" = "Descendre";

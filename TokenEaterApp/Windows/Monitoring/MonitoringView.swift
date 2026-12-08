@@ -245,9 +245,8 @@ struct MonitoringView: View {
     }
 
     /// All's sections, laid out as Studio's Arrangement asks (see
-    /// `MonitoringColumns.perRow`): stacked full width, or two per row.
-    /// Two per row only where two fit side by side; a narrower page stacks
-    /// them in every layout.
+    /// `MonitoringColumns.candidates`): as many per row as the layout asks
+    /// for and the width allows, widest first, down to stacked full width.
     ///
     /// The width decides through `ViewThatFits`, not a measured `@State`:
     /// nothing to store on every frame of a resize, nothing stale after a
@@ -255,12 +254,14 @@ struct MonitoringView: View {
     @ViewBuilder
     private var comparison: some View {
         let shown = comparisonColumns
-        if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
-            let minimum = MonitoringColumns.twoAbreastMinimumWidth(spacing: DS.Spacing.md)
+        let candidates = MonitoringColumns.candidates(layout: settingsStore.homeLayout, sections: shown.count)
+        if candidates.count > 1 {
             ViewThatFits(in: .horizontal) {
-                sectionRows(shown, perRow: 2)
-                    .frame(minWidth: minimum, idealWidth: minimum, maxWidth: .infinity)
-                sectionRows(shown, perRow: 1)
+                ForEach(candidates, id: \.self) { perRow in
+                    let minimum = MonitoringColumns.abreastMinimumWidth(perRow: perRow, spacing: DS.Spacing.md)
+                    sectionRows(shown, perRow: perRow)
+                        .frame(minWidth: minimum, idealWidth: minimum, maxWidth: .infinity)
+                }
             }
         } else {
             sectionRows(shown, perRow: 1)
@@ -275,7 +276,9 @@ struct MonitoringView: View {
         // of some labels to tell them apart. Claude and Codex side by side
         // keep 6.0's look: no header, the provider's name in front of each
         // card's label.
-        let headed = settingsStore.showsAccountMarkers || !sideBySide
+        // Three or more abreast always get headers: the columns are too
+        // narrow for the name in front of every label.
+        let headed = settingsStore.showsAccountMarkers || !sideBySide || perRow > 2
         // Rows sit further apart than cards, so a section reads as a unit
         // and the next header starts a new one.
         return VStack(alignment: .leading, spacing: DS.Spacing.xl) {

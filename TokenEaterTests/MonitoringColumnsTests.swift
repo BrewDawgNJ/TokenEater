@@ -50,20 +50,42 @@ struct MonitoringColumnsTests {
         }
     }
 
-    @Test("Auto: two sections side by side, three or more stacked")
+    @Test("Auto: up to five in one row, more stacked")
     func autoLayout() {
-        #expect(MonitoringColumns.perRow(layout: .auto, sections: 2) == 2)
-        for count in 3...6 {
-            #expect(MonitoringColumns.perRow(layout: .auto, sections: count) == 1)
+        for count in 2...5 {
+            #expect(MonitoringColumns.perRow(layout: .auto, sections: count) == count)
+            #expect(MonitoringColumns.candidates(layout: .auto, sections: count) == [count, 1])
         }
+        #expect(MonitoringColumns.perRow(layout: .auto, sections: 6) == 1)
+        #expect(MonitoringColumns.candidates(layout: .auto, sections: 6) == [1])
     }
 
-    @Test("One column always stacks, two columns always pairs")
+    @Test("A column count asks for that many, never more than there are sections")
     func explicitLayouts() {
         for count in 2...6 {
             #expect(MonitoringColumns.perRow(layout: .oneColumn, sections: count) == 1)
             #expect(MonitoringColumns.perRow(layout: .twoColumns, sections: count) == 2)
+            #expect(MonitoringColumns.perRow(layout: .threeColumns, sections: count) == min(3, count))
+            #expect(MonitoringColumns.perRow(layout: .fourColumns, sections: count) == min(4, count))
+            #expect(MonitoringColumns.perRow(layout: .fiveColumns, sections: count) == min(5, count))
         }
+    }
+
+    @Test("A column count gives way one column at a time")
+    func explicitCandidates() {
+        #expect(MonitoringColumns.candidates(layout: .fiveColumns, sections: 5) == [5, 4, 3, 2, 1])
+        #expect(MonitoringColumns.candidates(layout: .fourColumns, sections: 3) == [3, 2, 1])
+        #expect(MonitoringColumns.candidates(layout: .oneColumn, sections: 4) == [1])
+        #expect(MonitoringColumns.candidates(layout: .fiveColumns, sections: 1) == [1])
+    }
+
+    @Test("Dense rows run narrower per section than a pair")
+    func denseThreshold() {
+        #expect(MonitoringColumns.abreastMinimumWidth(perRow: 1, spacing: 16) == 0)
+        #expect(MonitoringColumns.abreastMinimumWidth(perRow: 4, spacing: 16)
+                == MonitoringColumns.minimumDenseWidth * 4 + 48)
+        // Five abreast fit a full-screen window on a 14" MacBook Pro (1512 pt).
+        #expect(MonitoringColumns.abreastMinimumWidth(perRow: 5, spacing: 16) <= 1512 - 16 - 32)
     }
 
     @Test("Two abreast needs two sections at their minimum width plus the gap")

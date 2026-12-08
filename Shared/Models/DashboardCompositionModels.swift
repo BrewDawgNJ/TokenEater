@@ -182,28 +182,54 @@ enum HomeSection: Hashable, Identifiable, Sendable {
 
 /// How the home page in All lays its sections out.
 enum HomeLayout: String, Codable, CaseIterable, Identifiable, Sendable {
-    /// One section full width, two side by side, three or more stacked.
+    /// One section full width; up to five side by side when they all fit
+    /// in one row; more, or a page too narrow, stacked.
     case auto
     /// Always stacked, full width.
     case oneColumn
-    /// Two per row, in order, top aligned.
+    /// Up to N per row, in order, top aligned. A narrow page puts fewer.
     case twoColumns
+    case threeColumns
+    case fourColumns
+    case fiveColumns
 
     var id: String { rawValue }
 
+    /// The sections per row a column count asks for, nil for Auto.
+    var columns: Int? {
+        switch self {
+        case .auto:         return nil
+        case .oneColumn:    return 1
+        case .twoColumns:   return 2
+        case .threeColumns: return 3
+        case .fourColumns:  return 4
+        case .fiveColumns:  return 5
+        }
+    }
+
     var localizedName: String {
         switch self {
-        case .auto:       return String(localized: "dashboard.layout.auto")
-        case .oneColumn:  return String(localized: "dashboard.layout.oneColumn")
-        case .twoColumns: return String(localized: "dashboard.layout.twoColumns")
+        case .auto:         return String(localized: "dashboard.layout.auto")
+        case .oneColumn:    return String(localized: "dashboard.layout.oneColumn")
+        case .twoColumns:   return String(localized: "dashboard.layout.twoColumns")
+        case .threeColumns: return String(localized: "dashboard.layout.threeColumns")
+        case .fourColumns:  return String(localized: "dashboard.layout.fourColumns")
+        case .fiveColumns:  return String(localized: "dashboard.layout.fiveColumns")
         }
+    }
+
+    /// What the Studio pill says: "Auto", or just the count, so six pills
+    /// fit on one line.
+    var shortName: String {
+        columns.map(String.init) ?? localizedName
     }
 
     var localizedHelp: String {
         switch self {
         case .auto:       return String(localized: "dashboard.layout.auto.help")
         case .oneColumn:  return String(localized: "dashboard.layout.oneColumn.help")
-        case .twoColumns: return String(localized: "dashboard.layout.twoColumns.help")
+        default:
+            return String(format: String(localized: "dashboard.layout.columns.help"), columns ?? 2)
         }
     }
 
@@ -212,6 +238,7 @@ enum HomeLayout: String, Codable, CaseIterable, Identifiable, Sendable {
         case .auto:       return "sparkles"
         case .oneColumn:  return "rectangle.grid.1x2"
         case .twoColumns: return "rectangle.split.2x1"
+        default:          return "rectangle.split.3x1"
         }
     }
 }

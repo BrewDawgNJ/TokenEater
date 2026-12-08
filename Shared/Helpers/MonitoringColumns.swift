@@ -34,33 +34,57 @@ enum MonitoringColumns {
 
     // MARK: - Layout
 
-    /// The narrowest a section may get and still sit next to another one.
+    /// The most sections a row ever holds: Claude, an added account, Codex,
+    /// Muse and one more provider side by side on a wide display.
+    static let maxPerRow = 5
+
+    /// The narrowest a section may get and still sit next to one other.
     /// Below it the hero's number and the cards' labels start to truncate,
-    /// so the sections stack whatever the layout asks for.
+    /// so two sections stack whatever the layout asks for.
     static let minimumSideBySideWidth: CGFloat = 340
 
-    /// The narrowest page that still puts two sections abreast. The view
-    /// gives the two-per-row candidate this minimum inside `ViewThatFits`,
-    /// so a narrower page falls back to one per row in every layout, with
-    /// no measured width stored.
-    static func twoAbreastMinimumWidth(spacing: CGFloat) -> CGFloat {
-        minimumSideBySideWidth * 2 + spacing
+    /// The narrowest a section may get in a row of three or more. The
+    /// hero sheds its ring and the cards go one per row before anything
+    /// truncates, so a dense row can run narrower than a pair.
+    static let minimumDenseWidth: CGFloat = 250
+
+    /// The narrowest page that still puts `perRow` sections abreast. The
+    /// view gives each candidate this minimum inside `ViewThatFits`, so a
+    /// narrower page falls back to fewer per row, with no measured width
+    /// stored.
+    static func abreastMinimumWidth(perRow: Int, spacing: CGFloat) -> CGFloat {
+        guard perRow > 1 else { return 0 }
+        let each = perRow == 2 ? minimumSideBySideWidth : minimumDenseWidth
+        return each * CGFloat(perRow) + spacing * CGFloat(perRow - 1)
     }
 
-    /// Sections per row the layout asks for: one or two, never more.
+    /// The narrowest page that still puts two sections abreast.
+    static func twoAbreastMinimumWidth(spacing: CGFloat) -> CGFloat {
+        abreastMinimumWidth(perRow: 2, spacing: spacing)
+    }
+
+    /// Sections per row the layout asks for, before the width has a say.
     ///
-    /// One section always has the page. Auto puts exactly two side by side,
-    /// as 6.0 did with Claude and Codex (no row follows them, so different
-    /// heights leave no hole), and stacks from three, where interleaving
-    /// columns would make the page hard to read. One column always stacks;
-    /// two columns always pairs.
+    /// One section always has the page. Auto puts every section in one row
+    /// when there are no more than `maxPerRow` (no row follows them, so
+    /// different heights leave no hole). A column count asks for that many,
+    /// never more than there are sections.
     static func perRow(layout: HomeLayout, sections: Int) -> Int {
         guard sections > 1 else { return 1 }
         switch layout {
-        case .auto: return sections == 2 ? 2 : 1
-        case .oneColumn: return 1
-        case .twoColumns: return 2
+        case .auto: return sections <= maxPerRow ? sections : 1
+        default: return min(layout.columns ?? 1, sections)
         }
+    }
+
+    /// The row widths to try, widest first, for `ViewThatFits`. Auto keeps
+    /// all in one row or stacks them, never a ragged second row; a column
+    /// count gives way one column at a time down to stacked.
+    static func candidates(layout: HomeLayout, sections: Int) -> [Int] {
+        let wanted = perRow(layout: layout, sections: sections)
+        guard wanted > 1 else { return [1] }
+        if layout == .auto { return [wanted, 1] }
+        return Array((1...wanted).reversed())
     }
 
     /// The sections row by row, in order.

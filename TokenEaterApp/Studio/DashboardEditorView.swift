@@ -274,7 +274,7 @@ private struct HomeSectionsEditor: View {
             HStack(spacing: 5) {
                 Image(systemName: layout.symbolName)
                     .font(.system(size: 11, weight: .semibold))
-                Text(layout.localizedName)
+                Text(layout.shortName)
                     .lineLimit(1)
             }
             .font(.system(size: 12, weight: isActive ? .semibold : .medium))
@@ -295,6 +295,7 @@ private struct HomeSectionsEditor: View {
         }
         .buttonStyle(.plain)
         .help(layout.localizedHelp)
+        .accessibilityLabel(layout.localizedName)
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 

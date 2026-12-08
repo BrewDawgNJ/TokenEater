@@ -1151,9 +1151,12 @@
 "dashboard.layout.auto" = "Auto";
 "dashboard.layout.oneColumn" = "One column";
 "dashboard.layout.twoColumns" = "Two columns";
-"dashboard.layout.auto.help" = "One section fills the page, two sit side by side, three or more stack.";
+"dashboard.layout.auto.help" = "One section fills the page; up to five sit side by side when they all fit in one row; otherwise they stack.";
 "dashboard.layout.oneColumn.help" = "Sections stack one under the other, full width.";
-"dashboard.layout.twoColumns.help" = "Sections go two per row, in order. A narrow window still stacks them.";
+"dashboard.layout.threeColumns" = "Three columns";
+"dashboard.layout.fourColumns" = "Four columns";
+"dashboard.layout.fiveColumns" = "Five columns";
+"dashboard.layout.columns.help" = "Up to %d sections per row, in order. A narrower window puts fewer per row.";
 "dashboard.order.label" = "Section order";
 "dashboard.order.up" = "Move up";
 "dashboard.order.down" = "Move down";

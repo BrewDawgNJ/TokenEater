@@ -86,6 +86,7 @@ struct DashboardTileGrid<Tile: View>: View {
     var body: some View {
         let wide = MetricsGridLayout.rows(tiles, maxPerRow: cap)
         let narrow = MetricsGridLayout.rows(tiles, maxPerRow: MetricsGridLayout.sideBySideRow)
+        let single = MetricsGridLayout.rows(tiles, maxPerRow: 1)
         let threeAbreast = wide.map(\.count) != narrow.map(\.count)
         let prefixed = !columnHeaded && tiles.contains { $0.prefix != nil }
         let judgedAs = cap == MetricsGridLayout.sideBySideRow ? cap : 0
@@ -99,7 +100,10 @@ struct DashboardTileGrid<Tile: View>: View {
             if prefixed { rows(narrow, style: .named, judgedAs: judgedAs) }
             rows(narrow, style: .compact, judgedAs: judgedAs)
             rows(narrow, style: .minimal, judgedAs: judgedAs)
-            rows(narrow, style: nil, judgedAs: judgedAs)
+            // A dense row of sections (three or more abreast) can leave a
+            // column too narrow for two cards: one per row, still worded alike.
+            rows(single, style: .compact)
+            rows(single, style: nil)
         }
     }
 
