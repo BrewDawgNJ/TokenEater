@@ -337,10 +337,22 @@ struct MonitoringView: View {
 
     /// What a section is: the account's identity dot and full name over a
     /// Claude section once several accounts share the page, the provider's
-    /// mark and name otherwise ("Claude", or "Codex" as on its mode pill).
-    /// The dot only names the account; the values keep their risk colours.
-    @ViewBuilder
+    /// mark and name otherwise ("Claude", or "Codex" as on its mode pill, or
+    /// the name the user gave it). The dot only names the account; the values
+    /// keep their risk colours. The section's plan sits at the far end, which
+    /// is why a headed section's footer leaves its tier pill out.
     private func columnHeader(_ column: HomeSection) -> some View {
+        HStack(spacing: DS.Spacing.xs) {
+            columnTitle(column)
+            Spacer(minLength: DS.Spacing.xs)
+            columnPlan(column)
+                .fixedSize()
+                .layoutPriority(1)
+        }
+    }
+
+    @ViewBuilder
+    private func columnTitle(_ column: HomeSection) -> some View {
         switch column {
         case .claude(let account):
             if settingsStore.showsAccountMarkers {
@@ -356,11 +368,41 @@ struct MonitoringView: View {
                 }
             }
         case .codex, .muse, .antigravity:
-            DashboardColumnHeader(title: column.provider.toolName) {
+            let name = settingsStore.providerNames.name(for: column.provider)
+            DashboardColumnHeader(title: name, hoverText: name) {
                 ProviderGlyph(provider: column.provider, size: 11)
                     .foregroundStyle(DS.Palette.textTertiary)
             }
         }
+    }
+
+    @ViewBuilder
+    private func columnPlan(_ column: HomeSection) -> some View {
+        switch column {
+        case .claude(let account):
+            if let store = account.isMain ? usageStore : accountsStore.usageStore(for: account) {
+                ClaudeColumnPlan(store: store)
+            }
+        case .codex:
+            if codexStore.planType != .unknown {
+                DashboardPlanBadge(plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
+            }
+        case .muse:
+            if let plan = museStore.planLabel {
+                DashboardPlanBadge(plan: plan, tint: MuseUsageStore.badgeTint)
+            }
+        case .antigravity:
+            if let plan = antigravityStore.planLabel {
+                DashboardPlanBadge(plan: plan, tint: AntigravityUsageStore.badgeTint)
+            }
+        }
+    }
+
+    /// A Claude account's tier as its footer pill words it: the rate-limit
+    /// tier ("Max 5x"), or "Ultra", whose tier is Max 20x's.
+    static func claudeTier(of store: UsageStore) -> String? {
+        guard let tier = store.rateLimitTier else { return nil }
+        return store.planType == .ultra ? "Ultra" : tier.formattedRateLimitTier
     }
 
 
@@ -594,8 +636,8 @@ struct MonitoringView: View {
     /// Claude accounts run, the account's own name, since every Claude
     /// column draws with Claude's provider.
     private func columnName(for provider: MetricProvider) -> String {
-        guard provider == .claude, let name = accountName else { return provider.displayName }
-        return name
+        guard provider == .claude else { return settingsStore.providerNames.label(for: provider) }
+        return accountName ?? provider.displayName
     }
 
     /// The name of the account this view draws, once there are several to
@@ -614,28 +656,6 @@ struct MonitoringView: View {
 
     // MARK: - Header
 
-    @ViewBuilder
-    private var providerBadges: some View {
-        if settingsStore.showsAccountMarkers && showsClaude {
-            DashboardAccountPlanBadges(columns: columns)
-        } else {
-            HStack(spacing: 5) {
-                if showsClaude, usageStore.planType != .unknown {
-                    DashboardPlanBadge(provider: .claude, plan: usageStore.planType.displayLabel, tint: DS.Palette.brandPrimary)
-                }
-                if showsCodex, codexStore.planType != .unknown {
-                    DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
-                }
-                if showsMuse, let plan = museStore.planLabel {
-                    DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
-                }
-                if showsAntigravity, let plan = antigravityStore.planLabel {
-                    DashboardPlanBadge(provider: .antigravity, plan: plan, tint: AntigravityUsageStore.badgeTint)
-                }
-            }
-        }
-    }
-
     private var header: some View {
         HStack(alignment: .center, spacing: DS.Spacing.sm) {
             HStack(spacing: 8) {
@@ -652,11 +672,9 @@ struct MonitoringView: View {
             // here, which quietly made this Claude's header as well as the
             // app's. They now live in each provider's section header.
 
-            // The plan badges used to live in a per-provider section bar that
-            // only existed in a provider mode, so switching modes added and
-            // removed a whole row and shifted the page. They sit here in every
-            // mode instead, and the refresh stays far right in all three.
-            providerBadges
+            // No plan badges here any more: a headed section names its plan
+            // at the end of its header, and an unheaded one in its footer's
+            // tier pill, so each plan shows once.
 
             if vendorStatusStore.isDegraded, let status = vendorStatusStore.claudeStatus {
                 statusPill(status)
@@ -1368,9 +1386,7 @@ struct MonitoringView: View {
 
     private var claudePills: [DashboardPill] {
         var pills: [DashboardPill] = []
-        if let tier = usageStore.rateLimitTier {
-            // Ultra reports Max 20x's tier: the plan's own name says it right.
-            let value = usageStore.planType == .ultra ? "Ultra" : tier.formattedRateLimitTier
+        if let value = Self.claudeTier(of: usageStore) {
             pills.append(DashboardPill(id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
                                        value: value, tint: DS.Palette.accentStats))
         }
@@ -1436,116 +1452,42 @@ struct MonitoringView: View {
 
 // MARK: - Plan badges
 
-/// A plan badge of the dashboard header: whose plan (the provider's mark, or
-/// an account's dot and name) and which.
+/// A section's plan at the end of its column header ("Max 5x", "BUSINESS",
+/// "Power Usage"). The header already names whose plan it is, so the badge
+/// is the plan alone.
 private struct DashboardPlanBadge: View {
-    let provider: MetricProvider
     let plan: String
     let tint: Color
-    var account: ClaudeAccountSummary? = nil
-    /// How much an account's badge says when the header runs short of room:
-    /// its name and plan, then its plan, then its dot alone (the rest in the
-    /// tooltip).
-    var detail: Detail = .full
-
-    enum Detail { case full, plan, dot }
 
     var body: some View {
-        HStack(spacing: 4) {
-            if let account {
-                AccountDot(colorHex: account.colorHex, size: 7)
-                if detail == .full {
-                    Text(account.name)
-                        .font(.system(size: 9, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(DS.Palette.textSecondary)
-                }
-            } else {
-                ProviderGlyph(provider: provider, size: 10)
-            }
-            if detail != .dot {
-                Text(plan)
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(0.5)
-                    .lineLimit(1)
-            }
-        }
-        .foregroundStyle(DS.Palette.textPrimary)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.input, style: .continuous)
-                .fill(tint.opacity(0.22))
-                .overlay(
-                    RoundedRectangle(cornerRadius: DS.Radius.input, style: .continuous)
-                        .stroke(tint.opacity(0.45), lineWidth: 0.6)
-                )
-        )
-        .help(account.map { $0.name + " · " + plan } ?? plan)
+        Text(plan)
+            .font(.system(size: 9, weight: .bold))
+            .tracking(0.5)
+            .lineLimit(1)
+            .foregroundStyle(DS.Palette.textPrimary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.input, style: .continuous)
+                    .fill(tint.opacity(0.22))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DS.Radius.input, style: .continuous)
+                            .stroke(tint.opacity(0.45), lineWidth: 0.6)
+                    )
+            )
+            .help(plan)
     }
 }
 
-/// The header's badges once two Claude accounts run: one per Claude column,
-/// dot and name and plan, then Codex's. It follows the added accounts'
-/// stores itself, since their plans arrive with their profiles.
-private struct DashboardAccountPlanBadges: View {
-    let columns: [HomeSection]
-
-    @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
-    @EnvironmentObject private var museStore: MuseUsageStore
-    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
-    @EnvironmentObject private var settingsStore: SettingsStore
-    @EnvironmentObject private var accountsStore: AccountsStore
-
-    @StateObject private var accountStores = UsageStoresObserver()
+/// A Claude section's plan badge. It observes the account's own store, since
+/// an added account's tier arrives with its profile after the page drew.
+private struct ClaudeColumnPlan: View {
+    @ObservedObject var store: UsageStore
 
     var body: some View {
-        // Three accounts and Codex next to the app's name do not always fit
-        // a narrow window: the badges shed the names, then the plans.
-        ViewThatFits(in: .horizontal) {
-            badges(.full)
-            badges(.plan)
-            badges(.dot)
+        if let tier = MonitoringView.claudeTier(of: store) {
+            DashboardPlanBadge(plan: tier, tint: DS.Palette.brandPrimary)
         }
-        .onAppear { accountStores.track(accountsStore.runningExtraStores) }
-        .onChange(of: settingsStore.claudeAccounts) { _, _ in
-            accountStores.track(accountsStore.runningExtraStores)
-        }
-    }
-
-    private func badges(_ detail: DashboardPlanBadge.Detail) -> some View {
-        HStack(spacing: 5) {
-            ForEach(columns) { column in
-                switch column {
-                case .claude(let account):
-                    if let summary = settingsStore.claudeAccount(account),
-                       let plan = store(for: account)?.planType, plan != .unknown {
-                        DashboardPlanBadge(provider: .claude, plan: plan.displayLabel, tint: DS.Palette.brandPrimary,
-                                           account: summary, detail: detail)
-                    }
-                case .codex:
-                    if codexStore.planType != .unknown {
-                        DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
-                    }
-                case .muse:
-                    if let plan = museStore.planLabel {
-                        DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
-                    }
-                case .antigravity:
-                    if let plan = antigravityStore.planLabel {
-                        DashboardPlanBadge(provider: .antigravity, plan: plan, tint: AntigravityUsageStore.badgeTint)
-                    }
-                }
-            }
-        }
-        .fixedSize()
-    }
-
-    /// Claude mode hands the page the focused account's store already.
-    private func store(for account: AccountID) -> UsageStore? {
-        settingsStore.activeProviderMode == .claude ? usageStore : accountsStore.usageStore(for: account)
     }
 }
 

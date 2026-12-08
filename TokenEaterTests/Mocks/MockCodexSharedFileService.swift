@@ -4,6 +4,7 @@ final class MockCodexSharedFileService: CodexSharedFileServiceProtocol, @uncheck
     var _cachedUsage: CachedCodexUsage?
     var _lastSyncDate: Date?
     var pacingMargin: Double = 10
+    var displayName: String?
     var _isEnabled = false
     var updateAfterSyncCallCount = 0
     var updateEnabledCalls: [Bool] = []
@@ -24,6 +25,8 @@ final class MockCodexSharedFileService: CodexSharedFileServiceProtocol, @uncheck
     }
 
     func updatePacingMargin(_ margin: Double) { pacingMargin = margin }
+
+    func updateDisplayName(_ name: String?) { displayName = name }
 
     func updateEnabled(_ enabled: Bool) {
         updateEnabledCalls.append(enabled)

@@ -7,7 +7,7 @@ private let settingsKeys = [
     "hasCompletedOnboarding", "proxyEnabled", "proxyHost", "proxyPort",
     "overlayEnabled", "watcherStyle", "watcherScanInterval", "watcherVisibility",
     "outageMonitoringEnabled", "statusPollInterval", "statusShowMenuBarBadge",
-    "notifVendorDegraded", "notifVendorRestored"
+    "notifVendorDegraded", "notifVendorRestored", "providerNames"
 ]
 
 private func cleanDefaults() {
@@ -305,6 +305,24 @@ struct SettingsStoreTests {
         store.statusPollInterval = 900
         let reloaded = SettingsStore(notificationService: notif, tokenProvider: tp)
         #expect(reloaded.statusPollInterval == 900)
+    }
+
+    // MARK: - Provider names
+
+    @Test("a provider's name is kept across launches, and clearing it gives the default back")
+    func providerNamePersists() {
+        let (store, notif, tp) = makeStore()
+        #expect(store.providerNames.name(for: .codex) == "Codex")
+        store.setProviderName("  GPT Work  ", for: .codex)
+        #expect(store.providerNames.name(for: .codex) == "GPT Work")
+
+        let reloaded = SettingsStore(notificationService: notif, tokenProvider: tp)
+        #expect(reloaded.providerNames.name(for: .codex) == "GPT Work")
+        #expect(reloaded.providerNames.name(for: .muse) == "Muse")
+
+        reloaded.setProviderName("", for: .codex)
+        #expect(reloaded.providerNames.custom(.codex) == nil)
+        #expect(UserDefaults.standard.dictionary(forKey: ProviderNames.storageKey)?.isEmpty == true)
     }
 
 }

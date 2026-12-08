@@ -12,6 +12,7 @@ struct MuseActivityCard: View {
     let activity: MuseLocalActivity?
 
     @Environment(\.dashboardColumnHeaded) private var columnHeaded
+    @EnvironmentObject private var settingsStore: SettingsStore
     @State private var hovering = false
 
     private var tint: Color { MuseUsageStore.badgeTint }
@@ -19,7 +20,7 @@ struct MuseActivityCard: View {
     private var title: String {
         let label = String(localized: "dashboard.muse.lastFiveHours").uppercased()
         guard !columnHeaded else { return label }
-        return MetricProvider.muse.toolName.uppercased() + " · " + label
+        return settingsStore.providerNames.name(for: .muse).uppercased() + " · " + label
     }
 
     var body: some View {

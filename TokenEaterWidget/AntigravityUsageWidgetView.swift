@@ -29,7 +29,7 @@ struct AntigravityUsageWidgetView: View {
 
     private func content(usage: AntigravityUsageResponse, windows: [RateWindowSnapshot]) -> some View {
         VStack(spacing: 5) {
-            WidgetHeader("Antigravity") {
+            WidgetHeader(LocalizedStringKey(entry.displayName ?? MetricProvider.antigravity.toolName)) {
                 // agy names no plan; the first model group says what the
                 // limit covers ("Gemini Models").
                 if let group = usage.groups.first?.name {

@@ -9,11 +9,14 @@ protocol AntigravitySharedFileServiceProtocol: Sendable {
     var isEnabled: Bool { get }
     var cachedUsage: CachedAntigravityUsage? { get }
     var pacingMargin: Double { get }
+    /// The name the user gave the provider, for the widget's header.
+    var displayName: String? { get }
     var lastSyncDate: Date? { get }
 
     func invalidateCache()
     func updateAfterSync(usage: CachedAntigravityUsage, syncDate: Date)
     func updatePacingMargin(_ margin: Double)
+    func updateDisplayName(_ name: String?)
     func updateEnabled(_ enabled: Bool)
     func clear()
 }

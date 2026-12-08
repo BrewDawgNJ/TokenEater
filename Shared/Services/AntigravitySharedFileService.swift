@@ -15,6 +15,8 @@ final class AntigravitySharedFileService: AntigravitySharedFileServiceProtocol, 
         var schemaVersion: Int?
         var enabled: Bool?
         var pacingMargin: Double?
+        /// The name the user gave the provider in Settings, nil for its own.
+        var displayName: String?
         var cachedUsage: CachedAntigravityUsage?
         var lastSyncDate: Date?
     }
@@ -64,6 +66,8 @@ final class AntigravitySharedFileService: AntigravitySharedFileServiceProtocol, 
 
     var pacingMargin: Double { load().pacingMargin ?? 10 }
 
+    var displayName: String? { load().displayName }
+
     var lastSyncDate: Date? { load().lastSyncDate }
 
     func invalidateCache() {
@@ -76,6 +80,13 @@ final class AntigravitySharedFileService: AntigravitySharedFileServiceProtocol, 
         var data = loadFresh()
         data.cachedUsage = usage
         data.lastSyncDate = syncDate
+        save(data)
+    }
+
+    func updateDisplayName(_ name: String?) {
+        var data = loadFresh()
+        guard data.displayName != name else { return }
+        data.displayName = name
         save(data)
     }
 
@@ -98,7 +109,8 @@ final class AntigravitySharedFileService: AntigravitySharedFileServiceProtocol, 
     }
 
     func clear() {
-        save(SharedData(schemaVersion: Self.currentSchemaVersion, enabled: load().enabled, pacingMargin: pacingMargin))
+        save(SharedData(schemaVersion: Self.currentSchemaVersion, enabled: load().enabled, pacingMargin: pacingMargin,
+                        displayName: displayName))
     }
 
     // MARK: - Private Methods

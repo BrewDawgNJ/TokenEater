@@ -92,6 +92,8 @@ struct ProvidersSectionView: View {
                         enabled: $settingsStore.codexEnabled
                     ) {
                         codexActions
+                    } footer: {
+                        ProviderNameRow(provider: .codex)
                     }
                     resultLine(codexResult?.message, success: codexResult?.success ?? false)
                 }
@@ -111,6 +113,8 @@ struct ProvidersSectionView: View {
                         enabled: $settingsStore.museEnabled
                     ) {
                         museActions
+                    } footer: {
+                        ProviderNameRow(provider: .muse)
                     }
                     resultLine(museResult?.message, success: museResult?.success ?? false)
                 }
@@ -126,6 +130,8 @@ struct ProvidersSectionView: View {
                         enabled: $settingsStore.antigravityEnabled
                     ) {
                         antigravityActions
+                    } footer: {
+                        ProviderNameRow(provider: .antigravity)
                     }
                     resultLine(antigravityResult?.message, success: antigravityResult?.success ?? false)
                 }

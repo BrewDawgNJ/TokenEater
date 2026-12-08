@@ -148,15 +148,21 @@ final class NotificationService: NotificationServiceProtocol {
     /// service exists before the account list that names it. Codex and
     /// vendor alerts ignore it.
     var scope: NotificationScope
+    /// The names the user gave the window providers, read when an alert is
+    /// built so a rename shows on the next one. A Codex, Muse or Antigravity
+    /// alert's subtitle is that name, else the company's ("OpenAI").
+    private let providerNames: () -> ProviderNames
 
     init(
         center: NotificationCenterProtocol = LiveNotificationCenter(),
         stateStore: NotificationStateStore = UserDefaultsNotificationStateStore(),
-        scope: NotificationScope = .main
+        scope: NotificationScope = .main,
+        providerNames: @escaping () -> ProviderNames = { ProviderNames.load() }
     ) {
         self.center = center
         self.state = stateStore
         self.scope = scope
+        self.providerNames = providerNames
     }
 
     func setupDelegate() {
@@ -204,7 +210,7 @@ final class NotificationService: NotificationServiceProtocol {
         let content = UNMutableNotificationContent()
         content.sound = .default
         if let provider {
-            content.subtitle = provider.displayName
+            content.subtitle = provider == .claude ? provider.displayName : providerNames().label(for: provider)
             content.threadIdentifier = provider.rawValue
             if scoped, provider == .claude {
                 let scope = explicitScope ?? self.scope

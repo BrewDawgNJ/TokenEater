@@ -27,8 +27,9 @@ struct ProviderHeroFace: View {
     let resetDate: Date?
 
     @EnvironmentObject private var themeStore: ThemeStore
-    /// Overrides the provider's name in the label, for an added Claude
-    /// account ("Work"), which draws with Claude's provider.
+    /// Overrides the provider's name in the label: an added Claude account's
+    /// ("Work"), which draws with Claude's provider, or the name the user
+    /// gave a window provider.
     var name: String? = nil
     /// Set while the numbers are the last known ones of a login that no
     /// longer answers: the reset line then says how old they are instead of

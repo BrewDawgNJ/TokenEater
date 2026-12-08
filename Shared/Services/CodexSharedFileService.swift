@@ -18,6 +18,8 @@ final class CodexSharedFileService: CodexSharedFileServiceProtocol, @unchecked S
         var schemaVersion: Int?
         var enabled: Bool?
         var pacingMargin: Double?
+        /// The name the user gave the provider in Settings, nil for its own.
+        var displayName: String?
         var cachedUsage: CachedCodexUsage?
         var lastSyncDate: Date?
     }
@@ -67,6 +69,8 @@ final class CodexSharedFileService: CodexSharedFileServiceProtocol, @unchecked S
 
     var pacingMargin: Double { load().pacingMargin ?? 10 }
 
+    var displayName: String? { load().displayName }
+
     var lastSyncDate: Date? { load().lastSyncDate }
 
     func invalidateCache() {
@@ -79,6 +83,13 @@ final class CodexSharedFileService: CodexSharedFileServiceProtocol, @unchecked S
         var data = loadFresh()
         data.cachedUsage = usage
         data.lastSyncDate = syncDate
+        save(data)
+    }
+
+    func updateDisplayName(_ name: String?) {
+        var data = loadFresh()
+        guard data.displayName != name else { return }
+        data.displayName = name
         save(data)
     }
 
@@ -101,7 +112,8 @@ final class CodexSharedFileService: CodexSharedFileServiceProtocol, @unchecked S
     }
 
     func clear() {
-        save(SharedData(schemaVersion: Self.currentSchemaVersion, enabled: load().enabled, pacingMargin: pacingMargin))
+        save(SharedData(schemaVersion: Self.currentSchemaVersion, enabled: load().enabled, pacingMargin: pacingMargin,
+                        displayName: displayName))
     }
 
     // MARK: - Private Methods

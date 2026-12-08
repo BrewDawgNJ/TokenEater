@@ -986,6 +986,8 @@
 "notif.body.fable.green.fallback" = "Fable refilled, you're back";
 
 "settings.providers.title" = "Providers";
+"settings.providers.name" = "Shown as";
+"settings.providers.name.help" = "The name this provider goes by on the dashboard, the mode pills, the popover, its notifications and its widget. Leave it empty to keep its own.";
 "codex.status.notInstalled" = "Codex CLI not found";
 "codex.status.noCredentials" = "No file-backed Codex login found. Keychain-stored and API key logins are not supported yet.";
 "codex.status.apiKey" = "API-key mode: no usage limits to track";
@@ -1048,7 +1050,7 @@
 "capability.widgets.claude" = "Six widgets";
 "capability.widgets.codex" = "One widget";
 "coverage.title" = "What TokenEater watches";
-"coverage.subtitle" = "Both providers are monitored the same way. They do not carry the same features.";
+"coverage.subtitle" = "Claude and Codex are read from their usage APIs, Muse and Antigravity from their own command-line tools. Not every feature exists for every provider.";
 "coverage.legend.full" = "Supported";
 "coverage.legend.partial" = "Partial";
 "coverage.legend.none" = "Not available";
@@ -1109,7 +1111,7 @@
 "onboarding.provider.codex.notfound.step1" = "install via npm i -g @openai/codex";
 "onboarding.provider.codex.notfound.step2" = "sign in once: run codex login";
 "onboarding.provider.codex.notfound.step3" = "come back, hit re-detect";
-"onboarding.hero.rule" = "Either provider is enough on its own. Turn off the one you do not use and the whole app follows: cards, menu bar, history.";
+"onboarding.hero.rule" = "Any one provider is enough on its own. Turn off the ones you do not use and the whole app follows: cards, menu bar, history.";
 "mode.help.all" = "Show every provider: dashboard, popover and menu bar";
 "mode.help.one" = "Show only %@: dashboard, popover and menu bar";
 "mode.claudeMenu.help" = "Choose which Claude account to show";

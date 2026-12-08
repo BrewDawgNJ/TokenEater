@@ -26,7 +26,7 @@ struct CodexUsageWidgetView: View {
 
     private func content(usage: CodexUsageResponse, windows: [RateWindowSnapshot]) -> some View {
         VStack(spacing: 5) {
-            WidgetHeader("Codex") {
+            WidgetHeader(LocalizedStringKey(entry.displayName ?? MetricProvider.codex.toolName)) {
                 if let resets = usage.resetCreditsAvailable {
                     resetBadge(count: max(0, resets))
                 }

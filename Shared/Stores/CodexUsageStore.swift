@@ -53,6 +53,15 @@ final class CodexUsageStore: ObservableObject {
             if isEnabled { sharedFileService.updatePacingMargin(Double(pacingMargin)) }
         }
     }
+    /// The name the user gave this provider in Settings, nil for its own,
+    /// mirrored into the widget's file so the widget's header says it too.
+    var displayName: String? {
+        didSet {
+            guard displayName != oldValue, isEnabled else { return }
+            sharedFileService.updateDisplayName(displayName)
+            WidgetReloader.scheduleReload()
+        }
+    }
     var pacingSchedule: PacingSchedule = .rolling
     var refreshIntervalSeconds: TimeInterval = 300
     var proxyConfig: ProxyConfig?
@@ -127,6 +136,7 @@ final class CodexUsageStore: ObservableObject {
 
         if enabled {
             sharedFileService.updatePacingMargin(Double(pacingMargin))
+            sharedFileService.updateDisplayName(displayName)
             reloadConfig(thresholds: thresholds)
             startAutoRefresh(thresholds: thresholds)
         } else {

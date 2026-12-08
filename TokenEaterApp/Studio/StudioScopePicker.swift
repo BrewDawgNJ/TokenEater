@@ -90,7 +90,7 @@ struct StudioScopePicker: View {
                             .lineLimit(1)
                     }
                 } else {
-                    Text(choice.mode.localizedLabel)
+                    Text((choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel))
                 }
             }
             // Bigger than the header switcher on purpose. This one is a
@@ -119,7 +119,7 @@ struct StudioScopePicker: View {
         // The full name for the narrow variant, nothing for the plain pills,
         // which carry their whole label already.
         .help(account?.name ?? "")
-        .accessibilityLabel(account?.name ?? choice.mode.localizedLabel)
+        .accessibilityLabel(account?.name ?? (choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 }

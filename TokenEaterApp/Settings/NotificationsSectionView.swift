@@ -159,7 +159,7 @@ struct NotificationsSectionView: View {
                             ProviderGlyph(provider: provider, size: 11)
                                 .foregroundStyle(master(provider).wrappedValue
                                                  ? DS.Palette.textPrimary : DS.Palette.textTertiary)
-                            Text(provider.displayName)
+                            Text(settingsStore.providerNames.label(for: provider))
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(master(provider).wrappedValue
                                                  ? DS.Palette.textSecondary : DS.Palette.textTertiary)

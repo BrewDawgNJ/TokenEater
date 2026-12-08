@@ -29,7 +29,7 @@ struct MuseUsageWidgetView: View {
 
     private func content(usage: MuseUsageResponse, windows: [RateWindowSnapshot]) -> some View {
         VStack(spacing: 5) {
-            WidgetHeader("Muse") {
+            WidgetHeader(LocalizedStringKey(entry.displayName ?? MetricProvider.muse.toolName)) {
                 if let plan = MuseTierLabel.label(for: usage.allowance?.tier) {
                     Text(plan)
                         .font(.system(size: family == .systemSmall ? 7.5 : 9, weight: .semibold, design: .rounded))

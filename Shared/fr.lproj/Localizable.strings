@@ -986,6 +986,8 @@
 "notif.body.fable.green.fallback" = "Fable rechargé, t'es de retour";
 
 "settings.providers.title" = "Fournisseurs";
+"settings.providers.name" = "Affiché comme";
+"settings.providers.name.help" = "Le nom de ce provider sur le dashboard, les pastilles de mode, le popover, ses notifications et son widget. Laisse vide pour garder le sien.";
 "codex.status.notInstalled" = "Codex CLI introuvable";
 "codex.status.noCredentials" = "Aucune connexion Codex dans un fichier. Les connexions stockées dans le trousseau et par clé API ne sont pas encore prises en charge.";
 "codex.status.apiKey" = "Mode clé API : aucune limite à suivre";
@@ -1048,7 +1050,7 @@
 "capability.widgets.claude" = "Six widgets";
 "capability.widgets.codex" = "Un widget";
 "coverage.title" = "Ce que TokenEater surveille";
-"coverage.subtitle" = "Les deux providers sont surveillés de la même façon. Ils ne portent pas les mêmes fonctionnalités.";
+"coverage.subtitle" = "Claude et Codex sont lus via leurs API d'usage, Muse et Antigravity via leurs propres outils en ligne de commande. Toutes les fonctionnalités n'existent pas pour chaque provider.";
 "coverage.legend.full" = "Pris en charge";
 "coverage.legend.partial" = "Partiel";
 "coverage.legend.none" = "Indisponible";
@@ -1109,7 +1111,7 @@
 "onboarding.provider.codex.notfound.step1" = "installe avec npm i -g @openai/codex";
 "onboarding.provider.codex.notfound.step2" = "connecte-toi une fois : codex login";
 "onboarding.provider.codex.notfound.step3" = "reviens, clique sur re-détecter";
-"onboarding.hero.rule" = "Chaque provider suffit à lui seul. Coupe celui que tu n'utilises pas et toute l'app suit : cartes, barre de menu, historique.";
+"onboarding.hero.rule" = "Un seul provider suffit. Coupe ceux que tu n'utilises pas et toute l'app suit : cartes, barre de menu, historique.";
 "mode.help.all" = "Afficher tous les providers : tableau de bord, popover et barre de menu";
 "mode.help.one" = "N'afficher que %@ : tableau de bord, popover et barre de menu";
 "mode.claudeMenu.help" = "Choisir le compte Claude à afficher";

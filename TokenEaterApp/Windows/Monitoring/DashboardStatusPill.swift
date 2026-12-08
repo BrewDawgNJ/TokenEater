@@ -53,8 +53,16 @@ struct DashboardPill: Identifiable {
 /// other, and only then without their labels, the value cut last.
 struct DashboardPillRow: View {
     let pills: [DashboardPill]
+    @Environment(\.dashboardColumnHeaded) private var columnHeaded
+
+    /// Under a column header the plan already sits at the header's end, so
+    /// the tier pill (id "tier") stays out.
+    private var shown: [DashboardPill] {
+        columnHeaded ? pills.filter { $0.id != "tier" } : pills
+    }
 
     var body: some View {
+        let pills = shown
         ViewThatFits(in: .horizontal) {
             HStack(spacing: DS.Spacing.xs) {
                 ForEach(pills) { pill($0, labelled: true).fixedSize() }

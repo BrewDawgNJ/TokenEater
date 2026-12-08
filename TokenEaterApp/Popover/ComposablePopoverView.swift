@@ -417,12 +417,13 @@ private struct ClaudeAccountSectionHeader: View {
 /// observes its own store.
 private struct WindowProviderSectionHeader<Store: WindowedUsageStore & ObservableObject>: View {
     @ObservedObject var store: Store
+    @EnvironmentObject private var settingsStore: SettingsStore
 
     var body: some View {
         HStack(spacing: 5) {
             ProviderGlyph(provider: store.provider, size: 9)
                 .foregroundStyle(.white.opacity(0.6))
-            Text(store.provider.toolName)
+            Text(settingsStore.providerNames.name(for: store.provider))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)

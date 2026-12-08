@@ -198,6 +198,15 @@ final class StatusBarController: NSObject {
             }
             .store(in: &cancellables)
 
+        // A rename in Settings > Providers reaches each window provider's
+        // widget file through its store.
+        settingsStore.$providerNames
+            .removeDuplicates()
+            .sink { [weak self] names in
+                self?.applyProviderNames(names)
+            }
+            .store(in: &cancellables)
+
         settingsStore.pacing.$margin
             .removeDuplicates()
             .sink { [weak self] newMargin in
@@ -418,7 +427,14 @@ final class StatusBarController: NSObject {
         })
     }
 
+    private func applyProviderNames(_ names: ProviderNames) {
+        codexStore.displayName = names.custom(.codex)
+        museStore.displayName = names.custom(.muse)
+        antigravityStore.displayName = names.custom(.antigravity)
+    }
+
     private func bootstrapRefresh() {
+        applyProviderNames(settingsStore.providerNames)
         codexStore.proxyConfig = settingsStore.proxyConfig
         codexStore.pacingMargin = settingsStore.pacingMargin
         codexStore.pacingSchedule = settingsStore.pacingSchedule

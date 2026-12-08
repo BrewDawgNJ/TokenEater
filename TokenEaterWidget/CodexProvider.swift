@@ -28,7 +28,8 @@ struct CodexProvider: TimelineProvider {
             isStale: lastSync.map { now.timeIntervalSince($0) > 900 } ?? true,
             lastSync: lastSync,
             error: cached == nil ? String(localized: "error.nodata") : nil,
-            pacingMargin: sharedFile.pacingMargin
+            pacingMargin: sharedFile.pacingMargin,
+            displayName: sharedFile.displayName
         )
     }
 }

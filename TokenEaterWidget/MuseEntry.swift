@@ -9,6 +9,8 @@ struct MuseEntry: TimelineEntry {
     let lastSync: Date?
     let error: String?
     var pacingMargin: Double = 10
+    /// The name the user gave the provider in Settings, nil for its own.
+    var displayName: String? = nil
 
     static var placeholder: MuseEntry {
         let now = Date()

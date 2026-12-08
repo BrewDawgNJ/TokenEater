@@ -160,6 +160,22 @@ final class SettingsStore: ObservableObject {
     static let homeLayoutKey = "dashboardLayout"
     static let sectionOrderKey = "sectionOrder"
 
+    // MARK: - Provider names
+
+    /// The names the user gave Codex, Muse and Antigravity in Settings >
+    /// Providers. Read through `providerNames.name(for:)` or `label(for:)`.
+    @Published private(set) var providerNames: ProviderNames {
+        didSet { UserDefaults.standard.set(providerNames.stored, forKey: ProviderNames.storageKey) }
+    }
+
+    /// Renames a window provider; an empty name gives it back its own.
+    func setProviderName(_ name: String, for provider: MetricProvider) {
+        var next = providerNames
+        next.set(name, for: provider)
+        guard next != providerNames else { return }
+        providerNames = next
+    }
+
     /// Every tracked account and Codex, in the order the user gave them,
     /// running or not, so a paused account keeps its place.
     var orderedSections: [HomeSection] {
@@ -926,6 +942,7 @@ final class SettingsStore: ObservableObject {
         self.homeLayout = UserDefaults.standard.string(forKey: Self.homeLayoutKey)
             .flatMap(HomeLayout.init(rawValue:)) ?? .auto
         self.sectionOrder = UserDefaults.standard.stringArray(forKey: Self.sectionOrderKey) ?? []
+        self.providerNames = ProviderNames.load()
         self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)

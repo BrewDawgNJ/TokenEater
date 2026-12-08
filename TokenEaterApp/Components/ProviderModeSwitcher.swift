@@ -146,7 +146,7 @@ struct ProviderModeSwitcher: View {
                             .truncationMode(.tail)
                     }
                 } else if size.showsLabel {
-                    Text(choice.mode.localizedLabel)
+                    Text(modeLabel(choice))
                 }
             }
             .modifier(ModePillChrome(size: size, isActive: isActive))
@@ -156,9 +156,15 @@ struct ProviderModeSwitcher: View {
         // one question the control raises: what does this change? Naming the
         // surfaces is the answer, and it is the same answer in every mode.
         .help(helpText(for: choice, account: account))
-        .accessibilityLabel(account?.name ?? choice.mode.localizedLabel)
+        .accessibilityLabel(account?.name ?? modeLabel(choice))
         .accessibilityHint(helpText(for: choice, account: account))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
+    }
+
+    /// A pill's word: All, Claude, or a window provider under the name the
+    /// user gave it in Settings > Providers ("Codex" when none).
+    private func modeLabel(_ choice: ModeChoice) -> String {
+        choice.mode.provider.map { settingsStore.providerNames.name(for: $0) } ?? choice.mode.localizedLabel
     }
 
     /// The account a Claude pill stands for, once the pills need telling
@@ -174,7 +180,7 @@ struct ProviderModeSwitcher: View {
     /// its own control is exactly the confusion it is there to clear up.
     private func helpText(for choice: ModeChoice, account: ClaudeAccountSummary?) -> String {
         guard choice.mode.provider != nil else { return String(localized: "mode.help.all") }
-        return String(format: String(localized: "mode.help.one"), account?.name ?? choice.mode.localizedLabel)
+        return String(format: String(localized: "mode.help.one"), account?.name ?? modeLabel(choice))
     }
 
     /// Names the cost of the current mode where the choice was made.
