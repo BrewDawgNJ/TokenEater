@@ -292,6 +292,15 @@ struct CodexCredits: Codable, Equatable {
         guard let balance else { return nil }
         return Double(balance)
     }
+
+    /// The balance for display: the API sends a decimal string with ten
+    /// places ("1729.4527500000"), shown with at most two ("1,729.45").
+    /// A balance that is not a number is shown as sent.
+    var displayBalance: String? {
+        guard let balance else { return nil }
+        guard let value = Double(balance) else { return balance }
+        return value.formatted(.number.precision(.fractionLength(0...2)))
+    }
 }
 
 /// Workspace-level spending cap (Business / Enterprise members).

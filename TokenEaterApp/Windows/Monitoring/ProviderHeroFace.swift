@@ -53,13 +53,14 @@ struct ProviderHeroFace: View {
     /// leaves the label, the number and the reset line their full width, so
     /// a narrow column shrinks the ring rather than the number.
     private enum RingSize: CaseIterable {
-        case large, medium, small, none
+        case large, medium, small, tiny, none
 
         var gauge: CGFloat {
             switch self {
             case .large: 140
             case .medium: 104
             case .small: 76
+            case .tiny: 54
             case .none: 0
             }
         }
@@ -68,6 +69,7 @@ struct ProviderHeroFace: View {
             case .large: 160
             case .medium: 116
             case .small: 84
+            case .tiny: 60
             case .none: 0
             }
         }
@@ -76,6 +78,7 @@ struct ProviderHeroFace: View {
             case .large: 40
             case .medium: 30
             case .small: 22
+            case .tiny: 16
             case .none: 0
             }
         }
@@ -84,6 +87,7 @@ struct ProviderHeroFace: View {
             case .large: DS.Spacing.lg
             case .medium: DS.Spacing.md
             case .small, .none: DS.Spacing.sm
+            case .tiny: DS.Spacing.xs
             }
         }
     }
@@ -111,6 +115,7 @@ struct ProviderHeroFace: View {
             // whole line for anything narrower still.
             face(ring: .medium, resetWords: false, clock: false)
             face(ring: .small, resetWords: false, clock: false)
+            face(ring: .tiny, resetWords: false, clock: false)
             face(ring: .none, resetWords: true)
         }
     }

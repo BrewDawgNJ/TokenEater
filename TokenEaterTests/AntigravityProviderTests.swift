@@ -387,3 +387,19 @@ struct AntigravityProviderModelTests {
         #expect(!ProviderCapability.perModel.isSupported(by: .antigravity))
     }
 }
+
+// MARK: - Codex credits display (found on the five-column dashboard)
+
+@Suite("Codex credits balance display")
+struct CodexCreditsDisplayTests {
+
+    @Test("the API's ten-place decimal string shows with at most two places")
+    func balance() {
+        let locale = Locale.current
+        let expected = 1729.45275.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+        #expect(CodexCredits(hasCredits: true, balance: "1729.4527500000").displayBalance == expected)
+        #expect(CodexCredits(hasCredits: true, balance: "12").displayBalance == 12.0.formatted(.number.precision(.fractionLength(0...2))))
+        #expect(CodexCredits(hasCredits: true, balance: "n/a").displayBalance == "n/a")
+        #expect(CodexCredits(hasCredits: true, balance: nil).displayBalance == nil)
+    }
+}
