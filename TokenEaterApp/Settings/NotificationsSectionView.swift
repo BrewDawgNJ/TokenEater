@@ -43,11 +43,11 @@ struct NotificationsSectionView: View {
 
     /// A session row's bindings: Claude's only while an account has the window.
     private func sessionBindings(
-        claude: Binding<Bool>, codex: Binding<Bool>, muse: Binding<Bool>
+        claude: Binding<Bool>, codex: Binding<Bool>, muse: Binding<Bool>, antigravity: Binding<Bool>
     ) -> [MetricProvider: Binding<Bool>] {
         anyAccountHasSessionWindow
-            ? [.claude: claude, .codex: codex, .muse: muse]
-            : [.codex: codex, .muse: muse]
+            ? [.claude: claude, .codex: codex, .muse: muse, .antigravity: antigravity]
+            : [.codex: codex, .muse: muse, .antigravity: antigravity]
     }
 
     /// Wide enough for a mini switch plus breathing room, and identical in
@@ -124,12 +124,19 @@ struct NotificationsSectionView: View {
         settingsStore.notification.codexResetReminderWeekly = false
         settingsStore.notification.codexTokenExpired = true
         settingsStore.notification.museEnabled = true
+        settingsStore.notification.antigravityEnabled = true
         settingsStore.notification.museTrackSession = true
+        settingsStore.notification.antigravityTrackSession = true
         settingsStore.notification.museTrackWeekly = true
+        settingsStore.notification.antigravityTrackWeekly = true
         settingsStore.notification.museWindowReset = true
+        settingsStore.notification.antigravityWindowReset = true
         settingsStore.notification.museResetReminderSession = false
+        settingsStore.notification.antigravityResetReminderSession = false
         settingsStore.notification.museResetReminderWeekly = false
+        settingsStore.notification.antigravityResetReminderWeekly = false
         settingsStore.notification.museTokenExpired = true
+        settingsStore.notification.antigravityTokenExpired = true
     }
 
     // MARK: - Provider columns
@@ -170,6 +177,7 @@ struct NotificationsSectionView: View {
         case .claude: return $settingsStore.notification.claudeEnabled
         case .codex:  return $settingsStore.notification.codexEnabled
         case .muse:   return $settingsStore.notification.museEnabled
+        case .antigravity:   return $settingsStore.notification.antigravityEnabled
         }
     }
 
@@ -419,12 +427,14 @@ struct NotificationsSectionView: View {
                          sessionBindings(
                             claude: $settingsStore.notification.trackFiveHour,
                             codex: $settingsStore.notification.codexTrackSession,
-                            muse: $settingsStore.notification.museTrackSession
+                            muse: $settingsStore.notification.museTrackSession,
+                            antigravity: $settingsStore.notification.antigravityTrackSession
                          ))
                 eventRow(String(localized: "settings.notifications.row.weekly"), [
                     .claude: $settingsStore.notification.trackWeekly,
                     .codex: $settingsStore.notification.codexTrackWeekly,
                     .muse: $settingsStore.notification.museTrackWeekly,
+                    .antigravity: $settingsStore.notification.antigravityTrackWeekly,
                 ])
                 if anyAccountHasSonnet {
                     eventRow(String(localized: "settings.notifications.row.sonnet"), [
@@ -444,6 +454,7 @@ struct NotificationsSectionView: View {
                     .claude: $settingsStore.notification.sendRecovery,
                     .codex: $settingsStore.notification.codexWindowReset,
                     .muse: $settingsStore.notification.museWindowReset,
+                    .antigravity: $settingsStore.notification.antigravityWindowReset,
                 ])
             }
         }
@@ -476,7 +487,8 @@ struct NotificationsSectionView: View {
                          sessionBindings(
                             claude: $settingsStore.notification.resetReminderSession,
                             codex: $settingsStore.notification.codexResetReminderSession,
-                            muse: $settingsStore.notification.museResetReminderSession
+                            muse: $settingsStore.notification.museResetReminderSession,
+                            antigravity: $settingsStore.notification.antigravityResetReminderSession
                          ))
                 // Its picker goes with the row: with no window-based provider
                 // on and no session window on any Claude account, neither is
@@ -488,12 +500,14 @@ struct NotificationsSectionView: View {
                         enabled: (anyAccountHasSessionWindow && settingsStore.notification.resetReminderSession)
                             || settingsStore.notification.codexResetReminderSession
                             || settingsStore.notification.museResetReminderSession
+                            || settingsStore.notification.antigravityResetReminderSession
                     )
                 }
                 eventRow(String(localized: "settings.notifications.reset.weekly"), [
                     .claude: $settingsStore.notification.resetReminderWeekly,
                     .codex: $settingsStore.notification.codexResetReminderWeekly,
                     .muse: $settingsStore.notification.museResetReminderWeekly,
+                    .antigravity: $settingsStore.notification.antigravityResetReminderWeekly,
                 ])
                 reminderOffsetPicker(
                     selection: $settingsStore.notification.resetReminderWeeklyOffset,
@@ -501,6 +515,7 @@ struct NotificationsSectionView: View {
                     enabled: settingsStore.notification.resetReminderWeekly
                         || settingsStore.notification.codexResetReminderWeekly
                         || settingsStore.notification.museResetReminderWeekly
+                        || settingsStore.notification.antigravityResetReminderWeekly
                 )
             }
         }
@@ -560,6 +575,7 @@ struct NotificationsSectionView: View {
                     .claude: $settingsStore.notification.tokenExpired,
                     .codex: $settingsStore.notification.codexTokenExpired,
                     .muse: $settingsStore.notification.museTokenExpired,
+                    .antigravity: $settingsStore.notification.antigravityTokenExpired,
                 ])
                 eventRow(String(localized: "settings.notifications.status.degraded"), [
                     .claude: $settingsStore.notification.vendorDegraded,

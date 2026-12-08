@@ -1,6 +1,6 @@
 # Adding a provider
 
-How a new usage provider joins TokenEater as a peer of Claude, Codex and Muse. Written from adding Muse (Meta), the third provider; follow the same steps for the next one. Read [`AGENTS.md`](../AGENTS.md) first: its SwiftUI rules and shared-file rules apply to every step here.
+How a new usage provider joins TokenEater as a peer of Claude, Codex, Muse and Antigravity. Written from adding Muse (Meta), the third provider, and checked by adding Antigravity (Google), the fourth; follow the same steps for the next one. Read [`AGENTS.md`](../AGENTS.md) first: its SwiftUI rules and shared-file rules apply to every step here.
 
 ## Is it a window-based provider?
 
@@ -23,7 +23,7 @@ The compiler finds most of it: add the enum cases first and every exhaustive `sw
 |------|------|
 | `Models/<P>UsageModels.swift` | `Codable` payload, tolerant decoding (`try?` per field), a `Cached<P>Usage { usage, fetchDate }`, and an auth/connection state enum that never carries a token or an email. |
 | `Helpers/<P>WindowResolver.swift` | Payload to `[RateWindowSnapshot]` through `RateWindowSnapshot.make`. Classify windows by declared duration (`RateWindowKind.classify(seconds:)`), never by position. Mark idle windows. |
-| `Services/<P>...` + `Services/Protocols/<P>...Protocol.swift` + `TokenEaterTests/Mocks/Mock<P>...swift` | One protocol and one mock per service; `scripts/check-docs.py` enforces it. Muse has `MuseCLIClient` (runs `muse usage --json`, so the app never reads the login) and `MuseSharedFileService`. |
+| `Services/<P>...` + `Services/Protocols/<P>...Protocol.swift` + `TokenEaterTests/Mocks/Mock<P>...swift` | One protocol and one mock per service; `scripts/check-docs.py` enforces it. Muse has `MuseCLIClient` (runs `muse usage --json`, so the app never reads the login) and `MuseSharedFileService`; Antigravity the same pair over `agy`. A CLI provider runs its command through `CLIProcess` (minimal environment, watchdog, exit through `terminationHandler`) and passes the switch that stops the CLI updating itself. |
 | `Services/<P>SharedFileService.swift` | Copy `MuseSharedFileService`: its own `<p>.json` next to `shared.json`, read-modify-write through `loadFresh()`. Never put a token, email or account id in it: the sandboxed widget can read the whole directory. |
 | `Repositories/<P>UsageRepository.swift` | Fetch, then write the shared file. Only write a payload that has numbers. |
 | `Stores/<P>UsageStore.swift` | Copy `MuseUsageStore` (or `CodexUsageStore` for an HTTP API with a token): `setEnabled`, refresh with a generation counter, backoff, fast mode, `refreshIfStale`, `resetConnection`, `testConnection`, notifications through `notifTogglesProvider`. `@MainActor final class ...: ObservableObject`, no `@Observable`. |
@@ -73,6 +73,13 @@ Most follow from step 2 through `WindowProviderStores`; these name providers and
 - EN and FR strings: `<p>.status.*`, `<p>.error.*`, `notif.*.<p>.*`, `onboarding.provider.<p>.*`, `capability.widgets.<p>`, `menuBarSegment.<p>*`, `popoverElement.<p>*`, `widget.*.<p>`.
 - `AGENTS.md` inventories (stores, helpers), the feature index, the widget list; `README.md`'s provider list and its privacy section (what is read, what is sent where).
 - Tests: decoding, resolver, store, notifications (identifiers under the provider's name, sub-switch isolation), layout seeding, history parser. Test suites that build a real `SettingsStore` must pin `<p>Enabled` in `UserDefaults`, or the first-launch probe reads the machine running the tests.
+
+## Lessons from adding Antigravity
+
+- Ask the CLI for JSON with a minimal environment first, and look for what each run leaves behind: agy spawned an updater and wrote a log file on every call until told not to.
+- Capture the real answer verbatim as a fixture before writing the decoder. Muse's live answer left out a field its schema promised.
+- A statement copied next to Muse's can compile and still be wrong: a Combine chain whose first line alone was copied left Muse's chain with no subscriber. Build warnings ("expression is unused", "never used") are where those show.
+- Test suites that build a real `SettingsStore` or `OnboardingViewModel` must pin the new provider off, or they read the machine running the tests.
 
 ## Not compiler-checked
 

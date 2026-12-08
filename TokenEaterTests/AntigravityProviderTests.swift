@@ -1,0 +1,389 @@
+import Foundation
+import Testing
+
+// MARK: - Payload
+
+@Suite("Antigravity usage payload")
+struct AntigravityUsagePayloadTests {
+
+    @Test("the verbatim capture decodes its group, weekly bucket and reset")
+    func capture() {
+        let usage = AntigravityFixtures.decode(AntigravityFixtures.subscribedJSON)
+        #expect(usage.isSuccess)
+        #expect(usage.hasQuota)
+        #expect(usage.groups.map(\.name) == ["Gemini Models"])
+        let bucket = usage.groups.first?.buckets.first
+        #expect(bucket?.window == "weekly")
+        #expect(bucket?.windowDuration == 604_800.0)
+        #expect(bucket?.usedPercent == 1.1)
+        #expect(bucket?.resetDate == AntigravityFixtures.resetDate)
+    }
+
+    @Test("what the widget cache keeps reads back the same")
+    func roundTrip() throws {
+        let usage = AntigravityFixtures.decode(AntigravityFixtures.twoGroupsJSON)
+        let again = try JSONDecoder().decode(AntigravityUsageResponse.self, from: JSONEncoder().encode(usage))
+        #expect(again == usage)
+    }
+
+    @Test("no group is no quota; a malformed bucket drops alone")
+    func tolerant() {
+        #expect(!AntigravityFixtures.decode(AntigravityFixtures.noQuotaJSON).hasQuota)
+        let json = """
+        {"status":"SUCCESS","command":{"data":{"groups":[{"name":"G","buckets":[42,{"window":"weekly","remaining_fraction":0.5}]}]}}}
+        """
+        let usage = AntigravityFixtures.decode(json)
+        #expect(usage.groups.first?.buckets.count == 1)
+        #expect(usage.groups.first?.buckets.first?.usedPercent == 50)
+        #expect(usage.groups.first?.buckets.first?.resetDate == nil)
+    }
+
+    @Test("fractions outside 0...1 are clamped, an unknown window has no length")
+    func edges() {
+        #expect(AntigravityQuotaBucket(window: "weekly", remainingFraction: 1.2, resetTime: nil).usedPercent == 0)
+        #expect(AntigravityQuotaBucket(window: "weekly", remainingFraction: -0.1, resetTime: nil).usedPercent == 100)
+        #expect(AntigravityQuotaBucket(window: "quarterly", remainingFraction: 1, resetTime: nil).windowDuration == nil)
+        #expect(AntigravityQuotaBucket(window: "daily", remainingFraction: 1, resetTime: nil).windowDuration == 86_400)
+    }
+}
+
+// MARK: - CLI client
+
+@Suite("Antigravity CLI client")
+struct AntigravityCLIClientTests {
+
+    private func output(_ stdout: String, stderr: String = "", exit: Int32 = 0) -> AntigravityCLIClient.RunOutput {
+        AntigravityCLIClient.RunOutput(exitCode: exit, stdout: Data(stdout.utf8), stderr: Data(stderr.utf8))
+    }
+
+    @Test("exit 0 with JSON decodes")
+    func decodes() throws {
+        let usage = try AntigravityCLIClient.decode(output(AntigravityFixtures.subscribedJSON))
+        #expect(usage.hasQuota)
+    }
+
+    @Test("the sign-in message maps to notLoggedIn, on stdout as agy prints it")
+    func notSignedIn() {
+        #expect(throws: AntigravityCLIError.notLoggedIn) {
+            try AntigravityCLIClient.decode(output(AntigravityFixtures.notSignedInStdout, exit: 1))
+        }
+    }
+
+    @Test("another failure keeps its exit code; a non-SUCCESS status fails; no JSON is unreadable")
+    func failures() {
+        #expect(throws: AntigravityCLIError.failed(exitCode: 2, message: "boom")) {
+            try AntigravityCLIClient.decode(output("", stderr: "boom\n", exit: 2))
+        }
+        #expect(throws: AntigravityCLIError.failed(exitCode: 0, message: "ERROR")) {
+            try AntigravityCLIClient.decode(output(#"{"status":"ERROR","command":{"data":{"groups":[]}}}"#))
+        }
+        #expect(throws: AntigravityCLIError.unreadableOutput) {
+            try AntigravityCLIClient.decode(output("Gemini Models\tWeekly\t99%\n"))
+        }
+    }
+
+    @Test("no executable means notInstalled, and nothing is launched")
+    func notInstalled() async {
+        let launched = LockedCount()
+        let client = AntigravityCLIClient(candidates: ["/a/agy"], isExecutable: { _ in false },
+                                          runner: { _, _, _ in launched.bump(); throw AntigravityCLIError.timedOut })
+        await #expect(throws: AntigravityCLIError.notInstalled) { try await client.fetchUsage() }
+        #expect(launched.value == 0)
+    }
+
+    @Test("it runs `usage --json` with agy's log file sent to /dev/null, before the subcommand")
+    func arguments() async throws {
+        let seen = LockedArgs()
+        let client = AntigravityCLIClient(
+            candidates: ["/a/agy", "/b/agy"],
+            isExecutable: { $0 == "/b/agy" },
+            runner: { executable, arguments, _ in
+                seen.set(executable, arguments)
+                return AntigravityCLIClient.RunOutput(exitCode: 0, stdout: Data(AntigravityFixtures.subscribedJSON.utf8), stderr: Data())
+            }
+        )
+        _ = try await client.fetchUsage()
+        #expect(seen.executable == "/b/agy")
+        #expect(seen.arguments == ["--log-file", "/dev/null", "usage", "--json"])
+    }
+
+    @Test("the login file is checked under ~/.gemini, by path only")
+    func authFile() {
+        #expect(AntigravityCLIClient.authFilePath(home: "/Users/x") == "/Users/x/.gemini/jetski-standalone-oauth-token")
+        #expect(AntigravityCLIClient.defaultCandidates(home: "/Users/x").last == "/Users/x/.local/bin/agy")
+    }
+
+    @Test("the shared runner returns what a real child printed")
+    func realProcess() throws {
+        let out = try AntigravityCLIClient.runProcess(executable: "/bin/echo", arguments: ["{}"], timeout: 5)
+        #expect(out.exitCode == 0)
+        #expect(String(decoding: out.stdout, as: UTF8.self) == "{}\n")
+    }
+}
+
+private final class LockedCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+    func bump() { lock.lock(); count += 1; lock.unlock() }
+}
+
+private final class LockedArgs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: (String, [String])?
+    var executable: String? { lock.lock(); defer { lock.unlock() }; return stored?.0 }
+    var arguments: [String]? { lock.lock(); defer { lock.unlock() }; return stored?.1 }
+    func set(_ executable: String, _ arguments: [String]) { lock.lock(); stored = (executable, arguments); lock.unlock() }
+}
+
+// MARK: - Windows
+
+@Suite("Antigravity window resolution")
+struct AntigravityWindowTests {
+
+    @Test("the capture is one weekly window, paced, with its countdown")
+    func weekly() {
+        let windows = AntigravityWindowResolver.windows(
+            in: AntigravityFixtures.decode(AntigravityFixtures.subscribedJSON),
+            now: AntigravityFixtures.now
+        )
+        #expect(windows.map(\.kind) == [.weekly])
+        #expect(windows.first?.pct == 1)
+        #expect(windows.first?.windowDuration == 604_800)
+        #expect(windows.first?.pacing != nil)
+        #expect(windows.first?.isIdle == false)
+    }
+
+    @Test("every bucket of every group becomes a window; a second identical week is not drawn twice")
+    func groups() {
+        let windows = AntigravityWindowResolver.windows(
+            in: AntigravityFixtures.decode(AntigravityFixtures.twoGroupsJSON),
+            now: AntigravityFixtures.now
+        )
+        // Weekly first; the daily and the unknown-length window are `.other`.
+        #expect(windows.filter { $0.kind == .weekly }.count == 1)
+        #expect(windows.first { $0.kind == .weekly }?.pct == 25)
+        #expect(windows.contains { $0.kind == .other && $0.windowDuration == 86_400 && $0.pct == 50 })
+        #expect(windows.contains { $0.kind == .other && $0.windowDuration == 0 })
+        #expect(Set(windows.map(\.id)).count == windows.count)
+    }
+}
+
+// MARK: - Store
+
+@Suite("AntigravityUsageStore")
+@MainActor
+struct AntigravityUsageStoreTests {
+
+    private struct SUT {
+        let store: AntigravityUsageStore
+        let repo: MockAntigravityUsageRepository
+        let sharedFile: MockAntigravitySharedFileService
+        let notif: MockNotificationService
+    }
+
+    private func makeSUT(
+        usage: AntigravityUsageResponse = AntigravityFixtures.decode(AntigravityFixtures.subscribedJSON),
+        error: Error? = nil,
+        installed: Bool = true,
+        enabled: Bool = true
+    ) async -> SUT {
+        let repo = MockAntigravityUsageRepository()
+        repo.stubbedUsage = usage
+        repo.stubbedError = error
+        repo.isInstalled = installed
+        let sharedFile = MockAntigravitySharedFileService()
+        let notif = MockNotificationService()
+        let store = AntigravityUsageStore(repository: repo, sharedFileService: sharedFile, notificationService: notif)
+        store.notifTogglesProvider = { Self.toggles() }
+        if enabled {
+            store.setEnabled(true)
+            await store.refresh(force: true)
+        }
+        return SUT(store: store, repo: repo, sharedFile: sharedFile, notif: notif)
+    }
+
+    nonisolated static func toggles(antigravity: WindowProviderNotificationToggles = .default) -> NotificationToggles {
+        var toggles = MuseUsageStoreTests.toggles()
+        toggles.antigravity = antigravity
+        return toggles
+    }
+
+    @Test("nothing runs while the provider is off")
+    func off() async {
+        let sut = await makeSUT(enabled: false)
+        await sut.store.refresh(force: true)
+        #expect(sut.repo.refreshCallCount == 0)
+        #expect(sut.store.windows.isEmpty)
+    }
+
+    @Test("an answer with a quota publishes its windows and evaluates notifications")
+    func quota() async {
+        let sut = await makeSUT()
+        #expect(sut.store.weekly?.pct == 1)
+        #expect(sut.store.authState == .connected(hasQuota: true))
+        #expect(sut.store.errorState == .none)
+        #expect(sut.store.planLabel == nil)
+        #expect(sut.notif.antigravityEvaluations.count == 1)
+    }
+
+    @Test("nothing left flags the limit")
+    func exhausted() async {
+        let sut = await makeSUT(usage: AntigravityFixtures.decode(AntigravityFixtures.exhaustedJSON))
+        #expect(sut.store.limitReached)
+    }
+
+    @Test("no quota reported clears the numbers and says so")
+    func noQuota() async {
+        let sut = await makeSUT()
+        sut.repo.stubbedUsage = AntigravityFixtures.decode(AntigravityFixtures.noQuotaJSON)
+        await sut.store.refresh(force: true)
+        #expect(sut.store.windows.isEmpty)
+        #expect(sut.store.authState == .connected(hasQuota: false))
+        #expect(sut.sharedFile.clearCallCount >= 1)
+    }
+
+    @Test("signing out after being connected asks for a sign-in once")
+    func signedOut() async {
+        let sut = await makeSUT()
+        sut.repo.stubbedError = AntigravityCLIError.notLoggedIn
+        await sut.store.refresh(force: true)
+        await sut.store.refresh(force: true)
+        #expect(sut.store.authState == .notLoggedIn)
+        #expect(sut.store.errorState == .tokenUnavailable)
+        #expect(sut.notif.antigravityLoginNeededFires == 1)
+    }
+
+    @Test("a failing CLI backs off instead of hammering it")
+    func backoff() async {
+        let sut = await makeSUT(error: AntigravityCLIError.timedOut)
+        #expect(sut.store.errorState == .networkError)
+        #expect(sut.store.currentSpeed == .slow)
+        #expect(sut.store.retryAfterDate != nil)
+    }
+
+    @Test("not installed is reported without running anything")
+    func notInstalled() async {
+        let sut = await makeSUT(installed: false)
+        #expect(sut.repo.refreshCallCount == 0)
+        #expect(sut.store.authState == .notInstalled)
+    }
+
+    @Test("turning it off clears the state, the widget payload and any reminder")
+    func disable() async {
+        let sut = await makeSUT()
+        sut.store.setEnabled(false)
+        #expect(sut.store.windows.isEmpty)
+        #expect(sut.sharedFile.clearCallCount >= 1)
+        #expect(sut.notif.antigravityRemindersCancelled == 1)
+    }
+}
+
+// MARK: - Repository
+
+@Suite("AntigravityUsageRepository")
+struct AntigravityRepositoryTests {
+
+    @Test("only an answer with a quota is written for the widget")
+    func writesQuotaOnly() async throws {
+        let client = MockAntigravityCLIClient()
+        let shared = MockAntigravitySharedFileService()
+        let repo = AntigravityUsageRepository(client: client, sharedFileService: shared)
+
+        client.stubbedUsage = AntigravityFixtures.decode(AntigravityFixtures.noQuotaJSON)
+        _ = try await repo.refreshUsage()
+        #expect(shared.updateAfterSyncCallCount == 0)
+
+        client.stubbedUsage = AntigravityFixtures.decode(AntigravityFixtures.subscribedJSON)
+        _ = try await repo.refreshUsage()
+        #expect(shared.updateAfterSyncCallCount == 1)
+        #expect(shared.cachedUsage?.usage.hasQuota == true)
+    }
+}
+
+// MARK: - Notifications
+
+@Suite("Antigravity notifications")
+struct AntigravityNotificationTests {
+
+    private func makeSUT() -> (NotificationService, MockNotificationCenter, MockNotificationStateStore) {
+        let center = MockNotificationCenter()
+        let state = MockNotificationStateStore()
+        return (NotificationService(center: center, stateStore: state), center, state)
+    }
+
+    private func weekly(pct: Int) -> RateWindowSnapshot {
+        RateWindowSnapshot(
+            kind: .weekly, pct: pct, utilization: Double(pct),
+            resetDate: Date().addingTimeInterval(86_400), windowDuration: 604_800,
+            isIdle: false, relativeReset: "1d", absoluteReset: "Mon 09:00", pacing: nil
+        )
+    }
+
+    @Test("escalations post under Antigravity's own identifiers, subtitled Google")
+    func escalation() {
+        let (service, center, state) = makeSUT()
+        state.levels["lastLevel_antigravityWeekly"] = UsageLevel.green.rawValue
+        service.evaluateAntigravity(windows: [weekly(pct: 96)], toggles: AntigravityUsageStoreTests.toggles())
+        #expect(center.addedIDs.contains("escalation_antigravityWeekly"))
+        #expect(!center.addedIDs.contains { $0.contains("muse") || $0.contains("codex") })
+        #expect(center.content(for: "escalation_antigravityWeekly")?.subtitle == "Google")
+    }
+
+    @Test("its sub-switch silences it and drops its reminders, not Muse's")
+    func subSwitch() {
+        let (service, center, _) = makeSUT()
+        var antigravity = WindowProviderNotificationToggles.default
+        antigravity.enabled = false
+        service.evaluateAntigravity(windows: [weekly(pct: 96)], toggles: AntigravityUsageStoreTests.toggles(antigravity: antigravity))
+        #expect(center.addedIDs.isEmpty)
+        #expect(center.removedIDs.contains("reminder_antigravity_weekly"))
+        #expect(!center.removedIDs.contains("reminder_muse_weekly"))
+    }
+
+    @Test("the sign-in alert follows its own switch")
+    func loginNeeded() {
+        let (service, center, _) = makeSUT()
+        var antigravity = WindowProviderNotificationToggles.default
+        antigravity.tokenExpired = true
+        service.notifyAntigravityLoginNeeded(toggles: AntigravityUsageStoreTests.toggles(antigravity: antigravity))
+        #expect(center.addedIDs == ["antigravity_login_needed"])
+    }
+}
+
+// MARK: - Provider vocabulary
+
+@Suite("Antigravity provider model")
+struct AntigravityProviderModelTests {
+
+    @Test("Antigravity is a window-based provider named Google, with its own mode and section")
+    func names() {
+        #expect(MetricProvider.antigravity.displayName == "Google")
+        #expect(MetricProvider.antigravity.toolName == "Antigravity")
+        #expect(MetricProvider.antigravity.isWindowBased)
+        #expect(ProviderMode(provider: .antigravity) == .antigravity)
+        #expect(HomeSection(provider: .antigravity) == .antigravity)
+    }
+
+    @Test("every Antigravity kind maps back to Antigravity and its window")
+    func kinds() {
+        let segments: [MenuBarSegmentKind] = [.antigravitySession, .antigravityWeekly, .antigravitySessionPacing, .antigravityWeeklyPacing]
+        #expect(segments.allSatisfy { $0.provider == .antigravity })
+        let elements: [PopoverElementKind] = [.antigravitySession, .antigravityWeekly, .antigravitySessionPacing, .antigravityWeeklyPacing]
+        #expect(elements.allSatisfy { $0.provider == .antigravity })
+    }
+
+    @Test("a first enable puts its weekly window in the menu bar, Muse's its session")
+    func seeding() {
+        let empty = MenuBarComposition(segments: [])
+        #expect(empty.addingProviderSegments(.antigravity).segments.map(\.kind) == [.antigravityWeekly])
+        #expect(empty.addingProviderSegments(.muse).segments.map(\.kind) == [.museSession])
+    }
+
+    @Test("capabilities name Antigravity explicitly: no History, one widget")
+    func capabilities() {
+        #expect(ProviderCapability.history.support(for: .antigravity) == .none)
+        #expect(ProviderCapability.widgets.isSupported(by: .antigravity))
+        #expect(!ProviderCapability.perModel.isSupported(by: .antigravity))
+    }
+}

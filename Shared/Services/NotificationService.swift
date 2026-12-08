@@ -74,7 +74,9 @@ private enum Surface: String {
     case codexSession
     case codexWeekly
     case museSession
+    case antigravitySession
     case museWeekly
+    case antigravityWeekly
 
     /// Which provider the alert is about. It goes in the banner subtitle and
     /// in the thread identifier, so macOS groups each provider's alerts
@@ -83,6 +85,7 @@ private enum Surface: String {
         switch self {
         case .codexSession, .codexWeekly: return .codex
         case .museSession, .museWeekly: return .muse
+        case .antigravitySession, .antigravityWeekly: return .antigravity
         case .fiveHour, .weekly, .sonnet, .fable: return .claude
         }
     }
@@ -97,8 +100,8 @@ private enum Surface: String {
     /// strings to translate.
     var bodyFamily: String {
         switch self {
-        case .fiveHour, .codexSession, .museSession: return "fivehour"
-        case .weekly, .codexWeekly, .museWeekly: return "weekly"
+        case .fiveHour, .codexSession, .museSession, .antigravitySession: return "fivehour"
+        case .weekly, .codexWeekly, .museWeekly, .antigravityWeekly: return "weekly"
         case .sonnet: return "sonnet"
         case .fable: return "fable"
         }
@@ -114,7 +117,7 @@ private enum Surface: String {
     /// Windows shorter than a day render a countdown ("2h 15min left"); longer
     /// ones render a weekday and time.
     var usesCountdownBody: Bool {
-        self == .fiveHour || self == .codexSession || self == .museSession
+        self == .fiveHour || self == .codexSession || self == .museSession || self == .antigravitySession
     }
 
     /// The surface of a window-based provider's window. Nil for Claude, whose
@@ -125,7 +128,9 @@ private enum Surface: String {
         case (.codex, .session): self = .codexSession
         case (.codex, .weekly): self = .codexWeekly
         case (.muse, .session): self = .museSession
+        case (.antigravity, .session): self = .antigravitySession
         case (.muse, .weekly): self = .museWeekly
+        case (.antigravity, .weekly): self = .antigravityWeekly
         case (_, .other), (.claude, _): return nil
         }
     }
@@ -469,10 +474,14 @@ final class NotificationService: NotificationServiceProtocol {
     func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
         evaluateWindows(.muse, windows: windows, toggles: toggles)
     }
+    func evaluateAntigravity(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        evaluateWindows(.antigravity, windows: windows, toggles: toggles)
+    }
 
     func cancelCodexReminders() { cancelReminders(.codex) }
 
     func cancelMuseReminders() { cancelReminders(.muse) }
+    func cancelAntigravityReminders() { cancelReminders(.antigravity) }
 
     /// Codex's reminder identifiers predate Muse and stay byte for byte, so a
     /// reminder scheduled by an older build is still found and replaced.
@@ -550,6 +559,13 @@ final class NotificationService: NotificationServiceProtocol {
         content.title = String(localized: "notif.title.muse.login")
         content.body = String(localized: "notif.body.muse.login")
         send(id: "muse_login_needed", content: content)
+    }
+    func notifyAntigravityLoginNeeded(toggles: NotificationToggles) {
+        guard toggles.masterEnabled, toggles.antigravity.enabled, toggles.antigravity.tokenExpired else { return }
+        let content = content(for: .antigravity)
+        content.title = String(localized: "notif.title.antigravity.login")
+        content.body = String(localized: "notif.body.antigravity.login")
+        send(id: "antigravity_login_needed", content: content)
     }
 
     /// Fires once when a window genuinely rolls over. The decision itself lives
@@ -817,7 +833,7 @@ final class NotificationService: NotificationServiceProtocol {
         }
         let resetsAt = snapshot.resetsAt
         switch surface {
-        case .fiveHour, .codexSession, .museSession:
+        case .fiveHour, .codexSession, .museSession, .antigravitySession:
             if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                 let countdown = NotificationBodyFormatter.formatCountdown(from: Date(), to: resetsAt)
                 let pacingKey = (level == .orange) ? (pacing?.rawValue.lowercased() ?? "ontrack") : "red"
@@ -829,7 +845,7 @@ final class NotificationService: NotificationServiceProtocol {
             return level == .red
                 ? NSLocalizedString("notif.body.\(surface.bodyFamily).red.fallback", comment: "")
                 : NSLocalizedString("notif.body.\(surface.bodyFamily).orange.fallback", comment: "")
-        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly:
+        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly, .antigravityWeekly:
             if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                 let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
                 let key = level == .red
@@ -848,10 +864,10 @@ final class NotificationService: NotificationServiceProtocol {
             return NSLocalizedString("notif.body.\(surface.bodyFamily).green.fallback", comment: "")
         }
         switch surface {
-        case .fiveHour, .codexSession, .museSession:
+        case .fiveHour, .codexSession, .museSession, .antigravitySession:
             let time = NotificationBodyFormatter.formatTime(resetsAt)
             return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), time)
-        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly:
+        case .weekly, .sonnet, .fable, .codexWeekly, .museWeekly, .antigravityWeekly:
             let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
             return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), dateTime)
         }

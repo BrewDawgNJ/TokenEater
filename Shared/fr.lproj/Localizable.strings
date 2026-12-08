@@ -1301,3 +1301,33 @@
 "widget.gallery.muse" = "Utilisation Muse";
 "widget.description.muse" = "Limites Muse, rythme et délais de réinitialisation.";
 "widget.muse.disabled" = "Muse est désactivé dans TokenEater";
+
+/* Antigravity (Google) */
+"antigravity.status.notInstalled" = "CLI Antigravity (agy) introuvable";
+"antigravity.status.checking" = "Vérification d'Antigravity…";
+"antigravity.status.notLoggedIn" = "Non connecté à Antigravity. Lancez agy pour vous connecter.";
+"antigravity.status.noUsage" = "Antigravity n'a renvoyé aucune donnée d'usage";
+"antigravity.status.noQuota" = "aucune limite indiquée";
+"antigravity.status.connected" = "Connecté avec Google";
+"antigravity.error.timedOut" = "Antigravity n'a pas répondu à temps. Nouvelle tentative automatique.";
+"antigravity.error.generic" = "Impossible de lire l'usage d'Antigravity. Nouvelle tentative automatique.";
+"notif.title.antigravity.login" = "Connexion à Antigravity requise";
+"notif.body.antigravity.login" = "Lancez agy pour vous connecter et continuer à suivre votre usage d'Antigravity";
+"capability.widgets.antigravity" = "Un widget";
+"onboarding.provider.antigravity.source" = "CLI ANTIGRAVITY";
+"onboarding.provider.antigravity.signin.scene" = "Connectez-vous avec votre compte Google, puis relancez la détection.";
+"onboarding.provider.antigravity.notfound.step1" = "installez le CLI Antigravity (agy)";
+"onboarding.provider.antigravity.notfound.step2" = "connectez-vous une fois : lancez agy";
+"onboarding.provider.antigravity.notfound.step3" = "revenez ici et relancez la détection";
+"onboarding.provider.antigravity.ready" = "L'usage est lu via le CLI Antigravity";
+"menuBarSegment.antigravitySession" = "Session";
+"menuBarSegment.antigravityWeekly" = "Hebdo";
+"menuBarSegment.antigravitySessionPacing" = "Rythme session";
+"menuBarSegment.antigravityWeeklyPacing" = "Rythme hebdo";
+"popoverElement.antigravitySession" = "Session";
+"popoverElement.antigravityWeekly" = "Hebdo";
+"popoverElement.antigravitySessionPacing" = "Rythme session";
+"popoverElement.antigravityWeeklyPacing" = "Rythme hebdo";
+"widget.gallery.antigravity" = "Usage Antigravity";
+"widget.description.antigravity" = "Limites d'usage Antigravity, rythme et comptes à rebours.";
+"widget.antigravity.disabled" = "Antigravity est désactivé dans TokenEater";

@@ -30,7 +30,8 @@ struct ProvidersSectionView: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -42,8 +43,11 @@ struct ProvidersSectionView: View {
     @State private var isResettingClaude = false
     @State private var isResettingCodex = false
     @State private var isTestingMuse = false
+    @State private var isTestingAntigravity = false
     @State private var isResettingMuse = false
+    @State private var isResettingAntigravity = false
     @State private var museResult: ConnectionTestResult?
+    @State private var antigravityResult: ConnectionTestResult?
     @State private var showsAddAccount = false
 
     var body: some View {
@@ -109,6 +113,21 @@ struct ProvidersSectionView: View {
                         museActions
                     }
                     resultLine(museResult?.message, success: museResult?.success ?? false)
+                }
+                if showsCodex, antigravityStore.isInstalled || settingsStore.antigravityEnabled {
+                    ProviderCard(
+                        provider: .antigravity,
+                        name: "Google Antigravity",
+                        isEnabled: settingsStore.antigravityEnabled,
+                        isLive: settingsStore.antigravityEnabled && antigravityStore.authState.isTrackable
+                            && antigravityStore.errorState == .none,
+                        status: antigravityStore.connectionStatus,
+                        lockedReason: lockedReason(for: .antigravity),
+                        enabled: $settingsStore.antigravityEnabled
+                    ) {
+                        antigravityActions
+                    }
+                    resultLine(antigravityResult?.message, success: antigravityResult?.success ?? false)
                 }
 
                 // App-level, not provider-level: it reports on the whole
@@ -229,6 +248,12 @@ struct ProvidersSectionView: View {
         HStack(spacing: 6) {
             resetButton(isRunning: isResettingMuse, action: resetMuse)
             checkButton(isRunning: isTestingMuse, action: testMuse)
+        }
+    }
+    private var antigravityActions: some View {
+        HStack(spacing: 6) {
+            resetButton(isRunning: isResettingAntigravity, action: resetAntigravity)
+            checkButton(isRunning: isTestingAntigravity, action: testAntigravity)
         }
     }
 
@@ -377,6 +402,17 @@ struct ProvidersSectionView: View {
                 : result
         }
     }
+    private func resetAntigravity() {
+        isResettingAntigravity = true
+        antigravityResult = nil
+        Task {
+            let result = await antigravityStore.resetConnection(thresholds: themeStore.thresholds)
+            isResettingAntigravity = false
+            antigravityResult = result.success
+                ? ConnectionTestResult(success: true, message: String(localized: "settings.providers.reset.done"))
+                : result
+        }
+    }
 
     private func testMuse() {
         isTestingMuse = true
@@ -386,6 +422,16 @@ struct ProvidersSectionView: View {
             museResult = await museStore.testConnection()
             await museStore.refresh(thresholds: themeStore.thresholds, force: true)
             isTestingMuse = false
+        }
+    }
+    private func testAntigravity() {
+        isTestingAntigravity = true
+        antigravityResult = nil
+        Task {
+            antigravityStore.handleAuthChange()
+            antigravityResult = await antigravityStore.testConnection()
+            await antigravityStore.refresh(thresholds: themeStore.thresholds, force: true)
+            isTestingAntigravity = false
         }
     }
 }

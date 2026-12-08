@@ -80,7 +80,7 @@ final class HistoryStore: ObservableObject {
         let discovered = activeFamilies.filter(\.isDiscovered).sorted { $0.rawValue < $1.rawValue }
         switch providerMode.provider {
         case .claude: return ModelFamily.allCases
-        case .codex, .muse:
+        case .codex, .muse, .antigravity:
             let provider = providerMode.provider
             return discovered.filter { $0.provider == provider }
         case nil:     return ModelFamily.allCases + discovered

@@ -1301,3 +1301,33 @@
 "widget.gallery.muse" = "Muse Usage";
 "widget.description.muse" = "Muse usage windows, pacing, and reset countdowns.";
 "widget.muse.disabled" = "Muse is off in TokenEater";
+
+/* Antigravity (Google) */
+"antigravity.status.notInstalled" = "Antigravity CLI (agy) not found";
+"antigravity.status.checking" = "Checking Antigravity…";
+"antigravity.status.notLoggedIn" = "Not signed in to Antigravity. Run agy to sign in.";
+"antigravity.status.noUsage" = "Antigravity reported no usage data";
+"antigravity.status.noQuota" = "no limit reported";
+"antigravity.status.connected" = "Signed in with Google";
+"antigravity.error.timedOut" = "Antigravity did not answer in time. Retrying automatically.";
+"antigravity.error.generic" = "Could not read Antigravity usage. Retrying automatically.";
+"notif.title.antigravity.login" = "Antigravity sign-in needed";
+"notif.body.antigravity.login" = "Run agy to sign in and keep tracking your Antigravity usage";
+"capability.widgets.antigravity" = "One widget";
+"onboarding.provider.antigravity.source" = "ANTIGRAVITY CLI";
+"onboarding.provider.antigravity.signin.scene" = "Sign in with your Google account, then re-detect.";
+"onboarding.provider.antigravity.notfound.step1" = "install the Antigravity CLI (agy)";
+"onboarding.provider.antigravity.notfound.step2" = "sign in once: run agy";
+"onboarding.provider.antigravity.notfound.step3" = "come back, hit re-detect";
+"onboarding.provider.antigravity.ready" = "Usage is read through the Antigravity CLI";
+"menuBarSegment.antigravitySession" = "Session";
+"menuBarSegment.antigravityWeekly" = "Weekly";
+"menuBarSegment.antigravitySessionPacing" = "Session pacing";
+"menuBarSegment.antigravityWeeklyPacing" = "Weekly pacing";
+"popoverElement.antigravitySession" = "Session";
+"popoverElement.antigravityWeekly" = "Weekly";
+"popoverElement.antigravitySessionPacing" = "Session pacing";
+"popoverElement.antigravityWeeklyPacing" = "Weekly pacing";
+"widget.gallery.antigravity" = "Antigravity Usage";
+"widget.description.antigravity" = "Antigravity usage limits, pacing, and reset countdowns.";
+"widget.antigravity.disabled" = "Antigravity is off in TokenEater";

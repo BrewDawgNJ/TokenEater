@@ -20,6 +20,7 @@ enum MetricProvider: String, CaseIterable, Identifiable {
     case claude
     case codex
     case muse
+    case antigravity
 
     var id: String { rawValue }
 
@@ -33,6 +34,7 @@ enum MetricProvider: String, CaseIterable, Identifiable {
         case .claude: return "Claude"
         case .codex: return "OpenAI"
         case .muse: return "Meta"
+        case .antigravity: return "Google"
         }
     }
 
@@ -42,16 +44,27 @@ enum MetricProvider: String, CaseIterable, Identifiable {
         case .claude: return "Claude"
         case .codex: return "Codex"
         case .muse: return "Muse"
+        case .antigravity: return "Antigravity"
         }
     }
 
     /// Whether the provider reports rolling windows (`RateWindowSnapshot`s)
     /// rather than Claude's named buckets. Every window-based provider shares
     /// the same surfaces, notifications and pacing path.
+    /// The window a provider is known to report, which a first enable puts
+    /// in the menu bar: the short one where there is one, the week for
+    /// Antigravity, whose answer has had only a week so far.
+    var primaryWindow: RateWindowKind {
+        switch self {
+        case .claude, .codex, .muse: return .session
+        case .antigravity: return .weekly
+        }
+    }
+
     var isWindowBased: Bool {
         switch self {
         case .claude: return false
-        case .codex, .muse: return true
+        case .codex, .muse, .antigravity: return true
         }
     }
 }
@@ -67,6 +80,7 @@ enum ProviderMode: String, Codable, CaseIterable, Identifiable {
     case claude
     case codex
     case muse
+    case antigravity
 
     var id: String { rawValue }
 
@@ -75,6 +89,7 @@ enum ProviderMode: String, Codable, CaseIterable, Identifiable {
         case .claude: self = .claude
         case .codex: self = .codex
         case .muse: self = .muse
+        case .antigravity: self = .antigravity
         }
     }
 
@@ -84,13 +99,14 @@ enum ProviderMode: String, Codable, CaseIterable, Identifiable {
         case .claude: return .claude
         case .codex: return .codex
         case .muse: return .muse
+        case .antigravity: return .antigravity
         }
     }
 
     var localizedLabel: String {
         switch self {
         case .all: return String(localized: "providerMode.all")
-        case .claude, .codex, .muse: return provider?.toolName ?? ""
+        case .claude, .codex, .muse, .antigravity: return provider?.toolName ?? ""
         }
     }
 
@@ -115,10 +131,12 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     case codexSession, codexWeekly
     // Muse usage, same additive rule.
     case museSession, museWeekly
+    case antigravitySession, antigravityWeekly
     // Pacing (delta vs linear pace)
     case sessionPacing, weeklyPacing, fablePacing
     case codexSessionPacing, codexWeeklyPacing
     case museSessionPacing, museWeeklyPacing
+    case antigravitySessionPacing, antigravityWeeklyPacing
     // Status / time
     case sessionReset, serviceStatus
 
@@ -128,7 +146,7 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .sessionPacing, .weeklyPacing, .fablePacing,
              .codexSessionPacing, .codexWeeklyPacing,
-             .museSessionPacing, .museWeeklyPacing:
+             .museSessionPacing, .museWeeklyPacing, .antigravitySessionPacing, .antigravityWeeklyPacing:
             return true
         default:
             return false
@@ -142,11 +160,11 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly, .museSession, .museWeekly:
+             .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
              .codexSessionPacing, .codexWeeklyPacing,
-             .museSessionPacing, .museWeeklyPacing:
+             .museSessionPacing, .museWeeklyPacing, .antigravitySessionPacing, .antigravityWeeklyPacing:
             return .pacing
         case .sessionReset, .serviceStatus:
             return .status
@@ -174,7 +192,7 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .sonnet, .fable, .extraCredits, .fablePacing,
              .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing,
-             .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
+             .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing, .antigravitySession, .antigravityWeekly, .antigravitySessionPacing, .antigravityWeeklyPacing:
             return true
         default:
             return false
@@ -189,6 +207,8 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
             return .codex
         case .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
             return .muse
+        case .antigravitySession, .antigravityWeekly, .antigravitySessionPacing, .antigravityWeeklyPacing:
+            return .antigravity
         case .session, .weekly, .sonnet, .fable, .extraCredits,
              .sessionPacing, .weeklyPacing, .fablePacing, .sessionReset:
             return .claude
@@ -518,8 +538,11 @@ extension MenuBarSegmentKind {
         case .sessionPacing, .weeklyPacing, .fablePacing: return "speedometer"
         case .codexSessionPacing, .codexWeeklyPacing: return "speedometer"
         case .museSession: return "bolt.horizontal.fill"
+        case .antigravitySession: return "bolt.horizontal.fill"
         case .museWeekly: return "calendar.badge.clock"
+        case .antigravityWeekly: return "calendar.badge.clock"
         case .museSessionPacing, .museWeeklyPacing: return "speedometer"
+        case .antigravitySessionPacing, .antigravityWeeklyPacing: return "speedometer"
         case .sessionReset: return "clock.arrow.circlepath"
         case .serviceStatus: return "dot.radiowaves.left.and.right"
         }
@@ -550,8 +573,8 @@ extension MenuBarSegmentKind {
     /// window-based provider through one path instead of one switch each.
     var windowKind: RateWindowKind? {
         switch self {
-        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing: return .session
-        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing: return .weekly
+        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing, .antigravitySession, .antigravitySessionPacing: return .session
+        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing, .antigravityWeekly, .antigravityWeeklyPacing: return .weekly
         default: return nil
         }
     }
@@ -562,7 +585,9 @@ extension MenuBarSegmentKind {
         case (.codex, .session): return .codexSession
         case (.codex, .weekly): return .codexWeekly
         case (.muse, .session): return .museSession
+        case (.antigravity, .session): return .antigravitySession
         case (.muse, .weekly): return .museWeekly
+        case (.antigravity, .weekly): return .antigravityWeekly
         case (.claude, _), (_, .other): return nil
         }
     }
@@ -573,7 +598,9 @@ extension MenuBarSegmentKind {
         case (.codex, .session): return .codexSessionPacing
         case (.codex, .weekly): return .codexWeeklyPacing
         case (.muse, .session): return .museSessionPacing
+        case (.antigravity, .session): return .antigravitySessionPacing
         case (.muse, .weekly): return .museWeeklyPacing
+        case (.antigravity, .weekly): return .antigravityWeeklyPacing
         case (.claude, _), (_, .other): return nil
         }
     }
@@ -588,10 +615,10 @@ extension MenuBarComposition {
     func addingProviderSegments(_ provider: MetricProvider) -> MenuBarComposition {
         guard provider.isWindowBased,
               !segments.contains(where: { $0.kind.provider == provider }),
-              let session = MenuBarSegmentKind.windowUsage(provider, .session) else { return self }
+              let kind = MenuBarSegmentKind.windowUsage(provider, provider.primaryWindow) else { return self }
         var next = self
         let insertAt = segments.lastIndex { $0.kind.provider != nil }.map { $0 + 1 } ?? segments.count
-        next.segments.insert(MenuBarSegment(kind: session, style: .labelValue), at: insertAt)
+        next.segments.insert(MenuBarSegment(kind: kind, style: .labelValue), at: insertAt)
         return next
     }
 }

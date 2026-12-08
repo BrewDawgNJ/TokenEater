@@ -50,6 +50,9 @@ enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
             switch provider {
             case .claude: return .full
             case .codex, .muse: return .partial(String(localized: "capability.history.partial"))
+            // agy keeps its conversations in binary (protobuf) records with
+            // no documented token counts: nothing to chart.
+            case .antigravity: return .none
             }
 
         case .widgets:
@@ -57,12 +60,13 @@ enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
             case .claude: return .partial(String(localized: "capability.widgets.claude"))
             case .codex: return .partial(String(localized: "capability.widgets.codex"))
             case .muse: return .partial(String(localized: "capability.widgets.muse"))
+            case .antigravity: return .partial(String(localized: "capability.widgets.antigravity"))
             }
 
         case .perModel, .extraCredits, .agentWatchers, .outageDetection:
             switch provider {
             case .claude: return .full
-            case .codex, .muse: return .none
+            case .codex, .muse, .antigravity: return .none
             }
         }
     }

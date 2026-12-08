@@ -79,6 +79,7 @@ struct NotificationToggles {
     var codex: WindowProviderNotificationToggles = .default
     /// Muse switches, same shape as Codex's.
     var muse: WindowProviderNotificationToggles = .default
+    var antigravity: WindowProviderNotificationToggles = .default
 
     /// The switches of a window-based provider; nil for Claude, whose
     /// switches are the flat fields above.
@@ -87,6 +88,7 @@ struct NotificationToggles {
         case .claude: return nil
         case .codex: return codex
         case .muse: return muse
+        case .antigravity: return antigravity
         }
     }
 }
@@ -159,9 +161,12 @@ protocol NotificationServiceProtocol {
     func cancelCodexReminders()
     /// One call per successful Muse refresh, same contract as `evaluateCodex`.
     func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles)
+    func evaluateAntigravity(windows: [RateWindowSnapshot], toggles: NotificationToggles)
     /// The Muse CLI went from logged in to logged out.
     func notifyMuseLoginNeeded(toggles: NotificationToggles)
+    func notifyAntigravityLoginNeeded(toggles: NotificationToggles)
     func cancelMuseReminders()
+    func cancelAntigravityReminders()
     /// Drops an account's Claude alerts: its pending reminders, and with
     /// `includingDelivered` the banners already in Notification Center. For
     /// an account paused (pending only) or removed (both).

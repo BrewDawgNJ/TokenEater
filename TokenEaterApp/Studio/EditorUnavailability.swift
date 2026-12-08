@@ -235,8 +235,8 @@ extension EditorUnavailability {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
              .codexWeekly, .codexWeeklyPacing,
-             .museSession, .museSessionPacing,
-             .museWeekly, .museWeeklyPacing:
+             .museSession, .museSessionPacing, .antigravitySession, .antigravitySessionPacing,
+             .museWeekly, .museWeeklyPacing, .antigravityWeekly, .antigravityWeeklyPacing:
             return true
         default:
             return false
@@ -248,8 +248,8 @@ extension EditorUnavailability {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
              .codexWeekly, .codexWeeklyPacing,
-             .museSession, .museSessionPacing,
-             .museWeekly, .museWeeklyPacing:
+             .museSession, .museSessionPacing, .antigravitySession, .antigravitySessionPacing,
+             .museWeekly, .museWeeklyPacing, .antigravityWeekly, .antigravityWeeklyPacing:
             return true
         default:
             return false

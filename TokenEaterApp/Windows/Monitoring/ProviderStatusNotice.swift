@@ -19,7 +19,8 @@ struct ProviderStatusNotice: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
 
     var body: some View {
         if hasContent {
@@ -109,6 +110,15 @@ struct ProviderStatusNotice: View {
             case .rateLimited, .networkError: return String(localized: "muse.error.generic")
             case .none:             return nil
             }
+        case .antigravity:
+            guard !antigravityStore.isAwaitingRefresh else { return nil }
+            switch antigravityStore.errorState {
+            // Not installed or logged out: the status line says which, and
+            // names the command that fixes it.
+            case .tokenUnavailable: return antigravityStore.connectionStatus
+            case .rateLimited, .networkError: return String(localized: "antigravity.error.generic")
+            case .none:             return nil
+            }
         }
     }
 
@@ -128,6 +138,7 @@ struct ProviderStatusNotice: View {
     private var noWindowsMessage: String {
         switch provider {
         case .muse: return museStore.emptyHint ?? museStore.connectionStatus
+        case .antigravity: return antigravityStore.connectionStatus
         case .claude, .codex: return String(localized: "codex.test.noWindows")
         }
     }

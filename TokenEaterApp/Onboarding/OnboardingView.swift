@@ -56,6 +56,9 @@ struct OnboardingView: View {
                     if viewModel.showsMuseCard {
                         ProviderSetupCard(provider: .muse, viewModel: viewModel)
                     }
+                    if viewModel.showsAntigravityCard {
+                        ProviderSetupCard(provider: .antigravity, viewModel: viewModel)
+                    }
                 }
             }
 

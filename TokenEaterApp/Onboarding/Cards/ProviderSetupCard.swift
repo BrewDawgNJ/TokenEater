@@ -55,6 +55,7 @@ struct ProviderSetupCard: View {
         .onChange(of: settingsStore.claudeEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
         .onChange(of: settingsStore.codexEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
         .onChange(of: settingsStore.museEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
+        .onChange(of: settingsStore.antigravityEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
     }
 
     // MARK: - State
@@ -66,6 +67,7 @@ struct ProviderSetupCard: View {
         case .claude: return settingsStore.claudeEnabled
         case .codex: return settingsStore.codexEnabled
         case .muse: return settingsStore.museEnabled
+        case .antigravity: return settingsStore.antigravityEnabled
         }
     }
 
@@ -81,6 +83,7 @@ struct ProviderSetupCard: View {
         case .claude: return $settingsStore.claudeEnabled
         case .codex: return $settingsStore.codexEnabled
         case .muse: return $settingsStore.museEnabled
+        case .antigravity: return $settingsStore.antigravityEnabled
         }
     }
 
@@ -89,6 +92,7 @@ struct ProviderSetupCard: View {
         case .claude: return String(localized: "onboarding.provider.claude.source")
         case .codex: return String(localized: "onboarding.provider.codex.source")
         case .muse: return String(localized: "onboarding.provider.muse.source")
+        case .antigravity: return String(localized: "onboarding.provider.antigravity.source")
         }
     }
 
@@ -209,6 +213,9 @@ struct ProviderSetupCard: View {
                                        caption: "onboarding.provider.codex.signin.scene")
             case .muse:   commandScene(command: "muse login",
                                        caption: "onboarding.provider.muse.signin.scene")
+            // agy signs in when launched with no arguments.
+            case .antigravity: commandScene(command: "agy",
+                                            caption: "onboarding.provider.antigravity.signin.scene")
             }
 
         case .ready:
@@ -216,6 +223,7 @@ struct ProviderSetupCard: View {
             case .claude: terminalPreview.padding(10)
             case .codex:  loginScene.padding(10)
             case .muse:   loginScene.padding(10)
+            case .antigravity:   loginScene.padding(10)
             }
 
         case .failed(let message):
@@ -325,7 +333,7 @@ struct ProviderSetupCard: View {
             ProviderGlyph(provider: provider, size: 22)
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(provider == .muse ? "muse.status.connected" : "codex.status.connected")
+                Text(provider == .muse ? "muse.status.connected" : provider == .antigravity ? "antigravity.status.connected" : "codex.status.connected")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 Text(accountLine)
@@ -354,6 +362,7 @@ struct ProviderSetupCard: View {
         // Muse's tier is only known once the CLI answered, which onboarding
         // deliberately does not wait for.
         if provider == .muse { return String(localized: "onboarding.provider.muse.ready") }
+        if provider == .antigravity { return String(localized: "onboarding.provider.antigravity.ready") }
         var parts: [String] = []
         let plan = viewModel.codexStatus.planType
         if plan != .unknown { parts.append(plan.displayLabel) }
@@ -419,6 +428,10 @@ struct ProviderSetupCard: View {
             return ["onboarding.provider.muse.notfound.step1",
                     "onboarding.provider.muse.notfound.step2",
                     "onboarding.provider.muse.notfound.step3"]
+        case .antigravity:
+            return ["onboarding.provider.antigravity.notfound.step1",
+                    "onboarding.provider.antigravity.notfound.step2",
+                    "onboarding.provider.antigravity.notfound.step3"]
         }
     }
 
@@ -460,7 +473,7 @@ struct ProviderSetupCard: View {
                     label: String(localized: "onboarding.card.connect.authorize"),
                     isProminent: true
                 ) { viewModel.connect() }
-            case .codex, .muse:
+            case .codex, .muse, .antigravity:
                 OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
             }
 
@@ -484,6 +497,7 @@ struct ProviderSetupCard: View {
             case .claude: return String(localized: "onboarding.card.claudecode.status.notfound")
             case .codex: return String(localized: "codex.status.notInstalled")
             case .muse: return String(localized: "muse.status.notInstalled")
+            case .antigravity: return String(localized: "antigravity.status.notInstalled")
             }
         case .needsAction:
             switch provider {
@@ -495,18 +509,22 @@ struct ProviderSetupCard: View {
                     : String(localized: "codex.status.noCredentials")
             case .muse:
                 return String(localized: "muse.status.notLoggedIn")
+            case .antigravity:
+                return String(localized: "antigravity.status.notLoggedIn")
             }
         case .ready:
             switch provider {
             case .claude: return String(localized: "onboarding.provider.claude.status.ready")
             case .codex: return String(localized: "codex.status.connected")
             case .muse: return String(localized: "muse.status.connected")
+            case .antigravity: return String(localized: "antigravity.status.connected")
             }
         case .failed:
             switch provider {
             case .claude: return String(localized: "onboarding.card.connect.status.failed")
             case .codex: return String(localized: "codex.status.expired")
             case .muse: return String(localized: "muse.error.generic")
+            case .antigravity: return String(localized: "antigravity.error.generic")
             }
         }
     }
@@ -529,6 +547,7 @@ struct ProviderSetupCard: View {
         case .claude: viewModel.checkClaudeCode()
         case .codex:  viewModel.checkCodex()
         case .muse:   viewModel.checkMuse()
+        case .antigravity:   viewModel.checkAntigravity()
         }
         viewModel.syncTracking(from: settingsStore)
     }

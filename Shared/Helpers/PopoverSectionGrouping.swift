@@ -14,6 +14,7 @@ enum PopoverSectionGrouping {
         case claude(AccountID)
         case codex
         case muse
+        case antigravity
         case neutral
 
         var id: String {
@@ -21,6 +22,7 @@ enum PopoverSectionGrouping {
             case .claude(let account): return "claude." + account.rawValue
             case .codex: return "codex"
             case .muse: return "muse"
+            case .antigravity: return "antigravity"
             case .neutral: return "neutral"
             }
         }
@@ -65,6 +67,8 @@ enum PopoverSectionGrouping {
                 key = .codex
             case .muse:
                 key = .muse
+            case .antigravity:
+                key = .antigravity
             case nil:
                 key = .neutral
             }
@@ -112,6 +116,7 @@ enum PopoverSectionGrouping {
             case .claude(let account): rank[.claude(account)] = index
             case .codex: rank[.codex] = index
             case .muse: rank[.muse] = index
+            case .antigravity: rank[.antigravity] = index
             }
         }
         var result: [Run] = []

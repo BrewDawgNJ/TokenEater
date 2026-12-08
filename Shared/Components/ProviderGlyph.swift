@@ -11,8 +11,8 @@ import SwiftUI
 ///
 /// One construction, not two logos: a 24-unit grid, a 9.6-unit outer radius, a
 /// 2-unit stroke, round joins. What separates the providers is the order of
-/// symmetry, eight for Claude's burst, six for OpenAI's rosette and two for
-/// Meta's loop. A further provider is another order on the same grid rather
+/// symmetry, eight for Claude's burst, six for OpenAI's rosette, three for
+/// Google's trefoil and two for Meta's loop. A further provider is another order on the same grid rather
 /// than a new asset to negotiate.
 ///
 /// Strokes rather than fills on purpose: these render small, and a filled
@@ -37,6 +37,9 @@ struct ProviderGlyph: View {
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
             case .muse:
                 LemniscateGlyph()
+                    .stroke(style: StrokeStyle(lineWidth: lineWidth(2.0, floor: 1.1), lineCap: .round, lineJoin: .round))
+            case .antigravity:
+                TrefoilGlyph()
                     .stroke(style: StrokeStyle(lineWidth: lineWidth(2.0, floor: 1.1), lineCap: .round, lineJoin: .round))
             }
         }
@@ -115,6 +118,28 @@ struct LemniscateGlyph: Shape {
                 x: centre.x + a * cos(t) / denominator,
                 y: centre.y + a * sin(t) * cos(t) / denominator
             )
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Google (Antigravity): a three-petal rose, r = a·cos 3θ, one petal pointing
+/// up. Three-fold, between OpenAI's six and Meta's two, and deliberately not a
+/// four-pointed star, which would read as Gemini's own mark.
+struct TrefoilGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 24
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        let a = 9.6 * unit
+        var path = Path()
+        // One full pass of a three-petal rose is half a turn (θ in 0...π).
+        let steps = 120
+        for step in 0...steps {
+            let t = Double(step) / Double(steps) * .pi
+            let r = a * cos(3 * (t + .pi / 2))
+            let point = CGPoint(x: centre.x + r * cos(t), y: centre.y + r * sin(t))
             if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         path.closeSubpath()

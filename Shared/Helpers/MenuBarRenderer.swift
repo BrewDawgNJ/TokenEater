@@ -119,7 +119,9 @@ enum MenuBarRenderer {
         /// Muse's windows, the same shape as Codex's. With defaults so every
         /// existing caller of the memberwise initialiser keeps compiling.
         var museSession: CodexSegmentData? = nil
+        var antigravitySession: CodexSegmentData? = nil
         var museWeekly: CodexSegmentData? = nil
+        var antigravityWeekly: CodexSegmentData? = nil
 
         /// The window a window-based provider's segment reads (Codex, Muse),
         /// nil for Claude and neutral kinds or a window the plan lacks.
@@ -129,7 +131,9 @@ enum MenuBarRenderer {
             case (.codex, .session): return codexSession
             case (.codex, .weekly): return codexWeekly
             case (.muse, .session): return museSession
+            case (.antigravity, .session): return antigravitySession
             case (.muse, .weekly): return museWeekly
+            case (.antigravity, .weekly): return antigravityWeekly
             case (.claude, _), (_, .other): return nil
             }
         }
@@ -717,7 +721,7 @@ enum MenuBarRenderer {
         case .sessionReset, .sessionPacing: return data.hasSessionWindow && data.hasFiveHourBucket
         case .fablePacing: return data.hasFable
         case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
-             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing, .antigravitySession, .antigravitySessionPacing, .antigravityWeekly, .antigravityWeeklyPacing:
             return data.windowSegment(for: kind) != nil
         default: return true // weeklyPacing + non-gated kinds: present with config
         }
@@ -843,7 +847,7 @@ enum MenuBarRenderer {
         let zone: PacingZone
         let delta: Int
         switch kind {
-        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing:
+        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing, .antigravitySessionPacing, .antigravityWeeklyPacing:
             let window = data.windowSegment(for: kind)
             hasWindow = window?.hasPacing ?? false
             zone = window?.pacingZone ?? .onTrack
@@ -958,7 +962,7 @@ enum MenuBarRenderer {
         case .sonnet: return data.sonnetPct
         case .fable: return data.fablePct
         case .extraCredits: return data.extraCreditsPct
-        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return data.windowSegment(for: kind)?.pct ?? 0
         default: return 0
         }
@@ -977,7 +981,7 @@ enum MenuBarRenderer {
         // payload declares rather than assumed, so a Codex plan with a window
         // this app has never seen still gets an honest label instead of a
         // hardcoded one.
-        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return durationShortLabel(usageWindow(kind, data: data))
 
         default: return ""
@@ -1000,7 +1004,7 @@ enum MenuBarRenderer {
         case .weekly: return data.sevenDayResetDate
         case .sonnet: return data.sonnetResetDate
         case .fable: return data.fableResetDate
-        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return data.windowSegment(for: kind)?.resetDate
         default: return nil  // extraCredits: no reset window -> static threshold
         }
@@ -1012,7 +1016,7 @@ enum MenuBarRenderer {
         case .weekly, .sonnet, .fable: return 7 * 86_400
         // Server-declared, not assumed: a Codex plan can carry a window length
         // this app has never seen, and Smart Color only needs the number.
-        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return data.windowSegment(for: kind)?.windowDuration ?? 0
         default: return 0  // extraCredits: windowless
         }

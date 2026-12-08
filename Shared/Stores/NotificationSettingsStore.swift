@@ -108,25 +108,46 @@ final class NotificationSettingsStore: ObservableObject {
     @Published var museEnabled: Bool {
         didSet { UserDefaults.standard.set(museEnabled, forKey: "notifMuseEnabled") }
     }
+    @Published var antigravityEnabled: Bool {
+        didSet { UserDefaults.standard.set(antigravityEnabled, forKey: "notifAntigravityEnabled") }
+    }
     @Published var museTrackSession: Bool {
         didSet { UserDefaults.standard.set(museTrackSession, forKey: "notifMuseTrackSession") }
     }
+    @Published var antigravityTrackSession: Bool {
+        didSet { UserDefaults.standard.set(antigravityTrackSession, forKey: "notifAntigravityTrackSession") }
+    }
     @Published var museTrackWeekly: Bool {
         didSet { UserDefaults.standard.set(museTrackWeekly, forKey: "notifMuseTrackWeekly") }
+    }
+    @Published var antigravityTrackWeekly: Bool {
+        didSet { UserDefaults.standard.set(antigravityTrackWeekly, forKey: "notifAntigravityTrackWeekly") }
     }
     /// The "quota is back" alert. On by default: it is the reason most people
     /// track a rate-limited tool in the first place.
     @Published var museWindowReset: Bool {
         didSet { UserDefaults.standard.set(museWindowReset, forKey: "notifMuseWindowReset") }
     }
+    @Published var antigravityWindowReset: Bool {
+        didSet { UserDefaults.standard.set(antigravityWindowReset, forKey: "notifAntigravityWindowReset") }
+    }
     @Published var museResetReminderSession: Bool {
         didSet { UserDefaults.standard.set(museResetReminderSession, forKey: "notifMuseResetReminderSession") }
+    }
+    @Published var antigravityResetReminderSession: Bool {
+        didSet { UserDefaults.standard.set(antigravityResetReminderSession, forKey: "notifAntigravityResetReminderSession") }
     }
     @Published var museResetReminderWeekly: Bool {
         didSet { UserDefaults.standard.set(museResetReminderWeekly, forKey: "notifMuseResetReminderWeekly") }
     }
+    @Published var antigravityResetReminderWeekly: Bool {
+        didSet { UserDefaults.standard.set(antigravityResetReminderWeekly, forKey: "notifAntigravityResetReminderWeekly") }
+    }
     @Published var museTokenExpired: Bool {
         didSet { UserDefaults.standard.set(museTokenExpired, forKey: "notifMuseTokenExpired") }
+    }
+    @Published var antigravityTokenExpired: Bool {
+        didSet { UserDefaults.standard.set(antigravityTokenExpired, forKey: "notifAntigravityTokenExpired") }
     }
 
     init() {
@@ -157,12 +178,19 @@ final class NotificationSettingsStore: ObservableObject {
         self.codexResetReminderWeekly = SettingsDefaults.bool(key: "notifCodexResetReminderWeekly", default: false)
         self.codexTokenExpired = SettingsDefaults.bool(key: "notifCodexTokenExpired", default: false)
         self.museEnabled = SettingsDefaults.bool(key: "notifMuseEnabled", default: true)
+        self.antigravityEnabled = SettingsDefaults.bool(key: "notifAntigravityEnabled", default: true)
         self.museTrackSession = SettingsDefaults.bool(key: "notifMuseTrackSession", default: true)
+        self.antigravityTrackSession = SettingsDefaults.bool(key: "notifAntigravityTrackSession", default: true)
         self.museTrackWeekly = SettingsDefaults.bool(key: "notifMuseTrackWeekly", default: true)
+        self.antigravityTrackWeekly = SettingsDefaults.bool(key: "notifAntigravityTrackWeekly", default: true)
         self.museWindowReset = SettingsDefaults.bool(key: "notifMuseWindowReset", default: true)
+        self.antigravityWindowReset = SettingsDefaults.bool(key: "notifAntigravityWindowReset", default: true)
         self.museResetReminderSession = SettingsDefaults.bool(key: "notifMuseResetReminderSession", default: false)
+        self.antigravityResetReminderSession = SettingsDefaults.bool(key: "notifAntigravityResetReminderSession", default: false)
         self.museResetReminderWeekly = SettingsDefaults.bool(key: "notifMuseResetReminderWeekly", default: false)
+        self.antigravityResetReminderWeekly = SettingsDefaults.bool(key: "notifAntigravityResetReminderWeekly", default: false)
         self.museTokenExpired = SettingsDefaults.bool(key: "notifMuseTokenExpired", default: false)
+        self.antigravityTokenExpired = SettingsDefaults.bool(key: "notifAntigravityTokenExpired", default: false)
     }
 
     /// The Claude login-expired alert is on for new installs and stays off
@@ -210,6 +238,17 @@ final class NotificationSettingsStore: ObservableObject {
             resetReminderSession: museResetReminderSession,
             resetReminderWeekly: museResetReminderWeekly,
             tokenExpired: museTokenExpired
+        )
+    }
+    var antigravityToggles: WindowProviderNotificationToggles {
+        WindowProviderNotificationToggles(
+            enabled: antigravityEnabled,
+            trackSession: antigravityTrackSession,
+            trackWeekly: antigravityTrackWeekly,
+            windowReset: antigravityWindowReset,
+            resetReminderSession: antigravityResetReminderSession,
+            resetReminderWeekly: antigravityResetReminderWeekly,
+            tokenExpired: antigravityTokenExpired
         )
     }
 }

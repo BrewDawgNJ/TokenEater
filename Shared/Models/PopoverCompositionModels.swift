@@ -18,10 +18,12 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     case codexSession, codexWeekly
     // Muse usage, same additive rule.
     case museSession, museWeekly
+    case antigravitySession, antigravityWeekly
     // Pacing metrics (delta vs linear pace)
     case sessionPacing, weeklyPacing, fablePacing
     case codexSessionPacing, codexWeeklyPacing
     case museSessionPacing, museWeeklyPacing
+    case antigravitySessionPacing, antigravityWeeklyPacing
     // Utility rows
     case watchers, timestamp, planBadge, providerSwitch
     // Action buttons
@@ -34,11 +36,11 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly, .museSession, .museWeekly:
+             .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
              .codexSessionPacing, .codexWeeklyPacing,
-             .museSessionPacing, .museWeeklyPacing:
+             .museSessionPacing, .museWeeklyPacing, .antigravitySessionPacing, .antigravityWeeklyPacing:
             return .pacing
         case .watchers, .timestamp, .planBadge, .providerSwitch:
             return .utility
@@ -55,6 +57,8 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
             return .codex
         case .museSession, .museWeekly, .museSessionPacing, .museWeeklyPacing:
             return .muse
+        case .antigravitySession, .antigravityWeekly, .antigravitySessionPacing, .antigravityWeeklyPacing:
+            return .antigravity
         case .session, .weekly, .sonnet, .fable, .extraCredits,
              .sessionPacing, .weeklyPacing, .fablePacing:
             return .claude
@@ -604,8 +608,11 @@ extension PopoverElementKind {
         case .sessionPacing, .weeklyPacing, .fablePacing: return "speedometer"
         case .codexSessionPacing, .codexWeeklyPacing: return "speedometer"
         case .museSession: return "bolt.horizontal.fill"
+        case .antigravitySession: return "bolt.horizontal.fill"
         case .museWeekly: return "calendar.badge.clock"
+        case .antigravityWeekly: return "calendar.badge.clock"
         case .museSessionPacing, .museWeeklyPacing: return "speedometer"
+        case .antigravitySessionPacing, .antigravityWeeklyPacing: return "speedometer"
         case .watchers: return "eye.fill"
         case .timestamp: return "clock"
         case .providerSwitch: return "arrow.left.arrow.right"
@@ -667,8 +674,8 @@ extension PopoverElementKind {
     /// window-based provider through one path instead of one switch each.
     var windowKind: RateWindowKind? {
         switch self {
-        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing: return .session
-        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing: return .weekly
+        case .codexSession, .codexSessionPacing, .museSession, .museSessionPacing, .antigravitySession, .antigravitySessionPacing: return .session
+        case .codexWeekly, .codexWeeklyPacing, .museWeekly, .museWeeklyPacing, .antigravityWeekly, .antigravityWeeklyPacing: return .weekly
         default: return nil
         }
     }
@@ -679,7 +686,9 @@ extension PopoverElementKind {
         case (.codex, .session): return .codexSession
         case (.codex, .weekly): return .codexWeekly
         case (.muse, .session): return .museSession
+        case (.antigravity, .session): return .antigravitySession
         case (.muse, .weekly): return .museWeekly
+        case (.antigravity, .weekly): return .antigravityWeekly
         case (.claude, _), (_, .other): return nil
         }
     }
@@ -690,7 +699,9 @@ extension PopoverElementKind {
         case (.codex, .session): return .codexSessionPacing
         case (.codex, .weekly): return .codexWeeklyPacing
         case (.muse, .session): return .museSessionPacing
+        case (.antigravity, .session): return .antigravitySessionPacing
         case (.muse, .weekly): return .museWeeklyPacing
+        case (.antigravity, .weekly): return .antigravityWeeklyPacing
         case (.claude, _), (_, .other): return nil
         }
     }

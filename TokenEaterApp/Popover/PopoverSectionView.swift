@@ -9,7 +9,8 @@ struct PopoverSectionView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -630,7 +631,8 @@ private struct ElementListEditor: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.

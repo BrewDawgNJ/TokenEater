@@ -71,7 +71,7 @@ enum PopoverMetricResolver {
 
     private static func rawSnapshot(for kind: PopoverElementKind, usage: UsageStore, windows: WindowProviderStores) -> UsageSnapshot? {
         switch kind {
-        case .codexSession, .codexWeekly, .museSession, .museWeekly:
+        case .codexSession, .codexWeekly, .museSession, .museWeekly, .antigravitySession, .antigravityWeekly:
             guard let window = providerWindow(kind, windows) else { return nil }
             return UsageSnapshot(
                 // The window's own short name ("5h", "Weekly"), not "Codex
@@ -143,7 +143,7 @@ enum PopoverMetricResolver {
         // placeholder, as the dashboard drops its pacing cards.
         if kind.provider == .claude, usage.hasNoNumbers || usage.lastNumbersDate != nil { return nil }
         switch kind {
-        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing:
+        case .codexSessionPacing, .codexWeeklyPacing, .museSessionPacing, .museWeeklyPacing, .antigravitySessionPacing, .antigravityWeeklyPacing:
             return providerWindow(kind, windows)?.pacing
         case .sessionPacing: return usage.fiveHourPacing
         case .weeklyPacing: return usage.pacingResult
@@ -180,7 +180,7 @@ enum PopoverMetricResolver {
                 .contains { provider in
                     switch provider {
                     case .claude: return usage.planType != .unknown
-                    case .codex, .muse: return windows.store(for: provider)?.planLabel != nil
+                    case .codex, .muse, .antigravity: return windows.store(for: provider)?.planLabel != nil
                     }
                 }
         }
@@ -193,7 +193,7 @@ enum PopoverMetricResolver {
         // exists but is idle keeps its placeholder, a window this plan does
         // not have disappears and the row recompacts.
         case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
-             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing, .antigravitySession, .antigravitySessionPacing, .antigravityWeekly, .antigravityWeeklyPacing:
             return providerWindow(kind, windows) != nil
         case .sonnet: return usage.hasSonnet
         case .fable: return usage.hasFable

@@ -11,7 +11,8 @@ import SwiftUI
 struct MonitoringView: View {
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
@@ -216,6 +217,7 @@ struct MonitoringView: View {
     var showsCodex: Bool { visibleProviders.contains(.codex) }
 
     var showsMuse: Bool { visibleProviders.contains(.muse) }
+    var showsAntigravity: Bool { visibleProviders.contains(.antigravity) }
 
     /// The page's sections: in All, every running Claude account and Codex
     /// in the section order of Studio; in a provider mode, the one it shows.
@@ -353,7 +355,7 @@ struct MonitoringView: View {
                         .foregroundStyle(DS.Palette.textTertiary)
                 }
             }
-        case .codex, .muse:
+        case .codex, .muse, .antigravity:
             DashboardColumnHeader(title: column.provider.toolName) {
                 ProviderGlyph(provider: column.provider, size: 11)
                     .foregroundStyle(DS.Palette.textTertiary)
@@ -399,6 +401,9 @@ struct MonitoringView: View {
                 windowHero(WindowHeroCard(store: museStore), store: museStore)
             }
 
+        case (.hero, .antigravity):
+            windowHero(WindowHeroCard(store: antigravityStore), store: antigravityStore)
+
         case (.windows, .claude):
             // The hero already shows one window, so the grid never repeats it.
             // On a plan with only the week and no per-model limit that leaves
@@ -412,7 +417,7 @@ struct MonitoringView: View {
                         return copy
                     })
             }
-        case (.windows, .codex), (.windows, .muse):
+        case (.windows, .codex), (.windows, .muse), (.windows, .antigravity):
             // Same rule as Claude's: a plan whose only window is the one the
             // hero shows leaves the grid empty, and an empty grid still takes
             // a slot in the section's stack, doubling the gap under the hero.
@@ -437,7 +442,7 @@ struct MonitoringView: View {
             if usageStore.lastNumbersDate == nil, !usageStore.hasNoNumbers {
                 claudePacing(abreast: pacingAbreast)
             }
-        case (.pacing, .codex), (.pacing, .muse):
+        case (.pacing, .codex), (.pacing, .muse), (.pacing, .antigravity):
             if let store = windowStores.store(for: provider) {
                 windowPacing(store, abreast: pacingAbreast)
             }
@@ -446,7 +451,7 @@ struct MonitoringView: View {
             if let extra = usageStore.extraUsage, extra.isEnabled {
                 extraUsageTile(extra)
             }
-        case (.extraCredits, .codex), (.extraCredits, .muse):
+        case (.extraCredits, .codex), (.extraCredits, .muse), (.extraCredits, .antigravity):
             EmptyView()
 
         case (.footer, .claude):
@@ -455,6 +460,8 @@ struct MonitoringView: View {
             CodexFooterPills()
         case (.footer, .muse):
             MuseFooterPills()
+        case (.footer, .antigravity):
+            AntigravityFooterPills()
         }
     }
 
@@ -622,6 +629,9 @@ struct MonitoringView: View {
                 if showsMuse, let plan = museStore.planLabel {
                     DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
                 }
+                if showsAntigravity, let plan = antigravityStore.planLabel {
+                    DashboardPlanBadge(provider: .antigravity, plan: plan, tint: AntigravityUsageStore.badgeTint)
+                }
             }
         }
     }
@@ -675,6 +685,8 @@ struct MonitoringView: View {
                             Task { await codexStore.refresh(force: true) }
                         case .muse:
                             Task { await museStore.refresh(force: true) }
+                        case .antigravity:
+                            Task { await antigravityStore.refresh(force: true) }
                         }
                     }
                 } label: {
@@ -1482,7 +1494,8 @@ private struct DashboardAccountPlanBadges: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -1519,6 +1532,10 @@ private struct DashboardAccountPlanBadges: View {
                 case .muse:
                     if let plan = museStore.planLabel {
                         DashboardPlanBadge(provider: .muse, plan: plan, tint: MuseUsageStore.badgeTint)
+                    }
+                case .antigravity:
+                    if let plan = antigravityStore.planLabel {
+                        DashboardPlanBadge(provider: .antigravity, plan: plan, tint: AntigravityUsageStore.badgeTint)
                     }
                 }
             }

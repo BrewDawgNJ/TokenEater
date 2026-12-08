@@ -18,7 +18,8 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var accountsStore: AccountsStore
 
     @State private var selectedSegmentID: UUID?
@@ -487,7 +488,8 @@ private struct MenuBarLivePreview: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
@@ -603,7 +605,8 @@ private struct MenuBarSegmentListEditor: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.
     @StateObject private var accountStores = UsageStoresObserver()
@@ -970,7 +973,7 @@ enum MenuBarSegmentAvailability {
         case .fable, .fablePacing: return usage.hasFable
         case .extraCredits: return usage.hasExtraCredits
         case .codexSession, .codexSessionPacing, .codexWeekly, .codexWeeklyPacing,
-             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing:
+             .museSession, .museSessionPacing, .museWeekly, .museWeeklyPacing, .antigravitySession, .antigravitySessionPacing, .antigravityWeekly, .antigravityWeeklyPacing:
             guard let provider = kind.provider, let window = kind.windowKind else { return false }
             return windows.store(for: provider)?.window(window) != nil
         default: return true

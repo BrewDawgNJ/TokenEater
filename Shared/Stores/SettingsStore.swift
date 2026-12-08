@@ -98,6 +98,7 @@ final class SettingsStore: ObservableObject {
         if claudeEnabled { providers.append(.claude) }
         if codexEnabled { providers.append(.codex) }
         if museEnabled { providers.append(.muse) }
+        if antigravityEnabled { providers.append(.antigravity) }
         return providers
     }
 
@@ -174,6 +175,7 @@ final class SettingsStore: ObservableObject {
             case .claude(let id): return running.contains(id)
             case .codex: return codexEnabled
             case .muse: return museEnabled
+            case .antigravity: return antigravityEnabled
             }
         }
     }
@@ -196,6 +198,7 @@ final class SettingsStore: ObservableObject {
             case .claude(let id): return ModeChoice(mode: .claude, account: id)
             case .codex: return ModeChoice(mode: .codex)
             case .muse: return ModeChoice(mode: .muse)
+            case .antigravity: return ModeChoice(mode: .antigravity)
             }
         }
         guard choices.count > 1 else { return [] }
@@ -505,6 +508,13 @@ final class SettingsStore: ObservableObject {
         didSet {
             UserDefaults.standard.set(museEnabled, forKey: "museEnabled")
             if museEnabled { seedProviderOnce(.muse) }
+            reconcileProviderMode()
+        }
+    }
+    @Published var antigravityEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(antigravityEnabled, forKey: "antigravityEnabled")
+            if antigravityEnabled { seedProviderOnce(.antigravity) }
             reconcileProviderMode()
         }
     }
@@ -885,13 +895,20 @@ final class SettingsStore: ObservableObject {
         UserDefaults.standard.set(value, forKey: "museEnabled")
         return value
     }
+    private static func resolveAntigravityEnabled(detected: () -> Bool) -> Bool {
+        if let stored = UserDefaults.standard.object(forKey: "antigravityEnabled") as? Bool { return stored }
+        let value = detected()
+        UserDefaults.standard.set(value, forKey: "antigravityEnabled")
+        return value
+    }
 
     init(
         notificationService: NotificationServiceProtocol = NotificationService(),
         tokenProvider: TokenProviderProtocol = TokenProvider.forMainAccount(),
         sharedFileService: SharedFileServiceProtocol = SharedFileService(),
         codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
-        museDetected: @escaping () -> Bool = { MuseCLIClient.looksLoggedIn() }
+        museDetected: @escaping () -> Bool = { MuseCLIClient.looksLoggedIn() },
+        antigravityDetected: @escaping () -> Bool = { AntigravityCLIClient.looksLoggedIn() }
     ) {
         self.notificationService = notificationService
         self.tokenProvider = tokenProvider
@@ -913,6 +930,7 @@ final class SettingsStore: ObservableObject {
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)
         self.museEnabled = Self.resolveMuseEnabled(detected: museDetected)
+        self.antigravityEnabled = Self.resolveAntigravityEnabled(detected: antigravityDetected)
         // Defaults to true so every existing install keeps tracking Claude.
         self.claudeEnabled = UserDefaults.standard.object(forKey: "claudeEnabled") as? Bool ?? true
         self.lastSeenVersion = UserDefaults.standard.string(forKey: "lastSeenVersion") ?? ""
@@ -1082,6 +1100,7 @@ final class SettingsStore: ObservableObject {
         // The first-launch probe can turn Muse on, and didSet does not fire
         // in init: give it its place in the All layouts here (once).
         if museEnabled { seedProviderOnce(.muse) }
+        if antigravityEnabled { seedProviderOnce(.antigravity) }
     }
 
     // MARK: - Popover persistence

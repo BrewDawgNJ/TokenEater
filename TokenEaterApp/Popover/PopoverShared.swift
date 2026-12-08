@@ -292,7 +292,8 @@ struct PopoverErrorBanner: View {
 struct CopyDiagnosticButton: View {
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     /// The report always describes the main account first, whatever account
     /// a surrounding view has put in the environment's `UsageStore`.
@@ -306,6 +307,7 @@ struct CopyDiagnosticButton: View {
                 settingsStore: settingsStore,
                 codexStore: codexStore,
                 museStore: museStore,
+                antigravityStore: antigravityStore,
                 accounts: accountsStore
             )
             let pasteboard = NSPasteboard.general

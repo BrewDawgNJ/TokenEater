@@ -29,6 +29,8 @@ enum MonitoringColumns {
             return sections.contains(.codex) ? [.codex] : []
         case .muse:
             return sections.contains(.muse) ? [.muse] : []
+        case .antigravity:
+            return sections.contains(.antigravity) ? [.antigravity] : []
         }
     }
 

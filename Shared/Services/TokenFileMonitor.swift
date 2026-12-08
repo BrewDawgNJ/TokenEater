@@ -17,6 +17,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
         case claudeAccount(AccountID)
         case codex
         case muse
+        case antigravity
     }
 
     // MARK: - Internal Properties
@@ -24,6 +25,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     var tokenChanged: AnyPublisher<Void, Never> { subject.eraseToAnyPublisher() }
     var codexAuthChanged: AnyPublisher<Void, Never> { codexSubject.eraseToAnyPublisher() }
     var museAuthChanged: AnyPublisher<Void, Never> { museSubject.eraseToAnyPublisher() }
+    var antigravityAuthChanged: AnyPublisher<Void, Never> { antigravitySubject.eraseToAnyPublisher() }
     var accountTokenChanged: AnyPublisher<AccountID, Never> { accountSubject.eraseToAnyPublisher() }
 
     // MARK: - Private Properties
@@ -31,6 +33,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     private let subject = PassthroughSubject<Void, Never>()
     private let codexSubject = PassthroughSubject<Void, Never>()
     private let museSubject = PassthroughSubject<Void, Never>()
+    private let antigravitySubject = PassthroughSubject<Void, Never>()
     private let accountSubject = PassthroughSubject<AccountID, Never>()
     private let queue = DispatchQueue(label: "com.tokeneater.filemonitor", qos: .utility)
     private let queueKey = DispatchSpecificKey<Bool>()
@@ -39,6 +42,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     /// Muse's login record. Only its fingerprint is read (`muse login` and
     /// `muse logout` rewrite it), never its content.
     private let museAuthURL: URL
+    private let antigravityAuthURL: URL
     /// The files watched and whose they are. Mutated only on `queue`.
     private var owners: [URL: Owner]
     private var watchedFiles: [URL] { Array(owners.keys) }
@@ -49,7 +53,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
 
     // MARK: - Initializers
 
-    init(debounceInterval: TimeInterval = 2.0, homeDirectory: URL? = nil, codexHomeURL: URL? = nil, museAuthURL: URL? = nil) {
+    init(debounceInterval: TimeInterval = 2.0, homeDirectory: URL? = nil, codexHomeURL: URL? = nil, museAuthURL: URL? = nil, antigravityAuthURL: URL? = nil) {
         self.debounceInterval = debounceInterval
         queue.setSpecific(key: queueKey, value: true)
         let home = homeDirectory ?? URL(fileURLWithPath: getpwuid(getuid()).map {
@@ -59,7 +63,9 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
             .appendingPathComponent("auth.json")
         self.codexAuthURL = codexAuthURL
         let museAuthURL = museAuthURL ?? URL(fileURLWithPath: MuseCLIClient.authFilePath(home: home.path))
+        let antigravityAuthURL = antigravityAuthURL ?? URL(fileURLWithPath: AntigravityCLIClient.authFilePath(home: home.path))
         self.museAuthURL = museAuthURL
+        self.antigravityAuthURL = antigravityAuthURL
         let desktopConfigURL = home.appendingPathComponent("Library/Application Support/Claude/config.json")
         self.desktopConfigURL = desktopConfigURL
         owners = [
@@ -67,6 +73,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
             home.appendingPathComponent(".claude/.credentials.json"): .claudeMain,
             codexAuthURL: .codex,
             museAuthURL: .muse,
+            antigravityAuthURL: .antigravity,
         ]
     }
 
@@ -81,7 +88,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     /// does not by itself report a change.
     func setClaudeCredentialFiles(main: URL, includeDesktopConfig: Bool, extras: [AccountID: URL]) {
         let apply = {
-            var next: [URL: Owner] = [self.codexAuthURL: .codex, self.museAuthURL: .muse]
+            var next: [URL: Owner] = [self.codexAuthURL: .codex, self.museAuthURL: .muse, self.antigravityAuthURL: .antigravity]
             for (id, url) in extras where !id.isMain { next[url.standardizedFileURL] = .claudeAccount(id) }
             next[main.standardizedFileURL] = .claudeMain
             if includeDesktopConfig { next[self.desktopConfigURL] = .claudeMain }
@@ -221,6 +228,9 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
                 work = DispatchWorkItem { publisher.send(()) }
             case .muse:
                 let publisher = museSubject
+                work = DispatchWorkItem { publisher.send(()) }
+            case .antigravity:
+                let publisher = antigravitySubject
                 work = DispatchWorkItem { publisher.send(()) }
             case .claudeAccount(let id):
                 let publisher = accountSubject

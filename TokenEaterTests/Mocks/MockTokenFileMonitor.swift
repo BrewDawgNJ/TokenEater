@@ -16,8 +16,11 @@ final class MockTokenFileMonitor: TokenFileMonitorProtocol {
     func simulateCodexAuthChange() { codexSubject.send(()) }
 
     private let museSubject = PassthroughSubject<Void, Never>()
+    private let antigravitySubject = PassthroughSubject<Void, Never>()
     var museAuthChanged: AnyPublisher<Void, Never> { museSubject.eraseToAnyPublisher() }
+    var antigravityAuthChanged: AnyPublisher<Void, Never> { antigravitySubject.eraseToAnyPublisher() }
     func simulateMuseAuthChange() { museSubject.send(()) }
+    func simulateAntigravityAuthChange() { antigravitySubject.send(()) }
 
     func simulateTokenChange() { subject.send(()) }
 

@@ -120,7 +120,8 @@ private struct PopoverGrid: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -308,6 +309,7 @@ private struct PopoverSectionHeader: View {
     @EnvironmentObject private var accountsStore: AccountsStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
 
     var body: some View {
         switch key {
@@ -319,6 +321,8 @@ private struct PopoverSectionHeader: View {
             WindowProviderSectionHeader(store: codexStore)
         case .muse:
             WindowProviderSectionHeader(store: museStore)
+        case .antigravity:
+            WindowProviderSectionHeader(store: antigravityStore)
         case .neutral:
             EmptyView()
         }

@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var historyWidgetStore: HistoryWidgetStore!
     var codexStore: CodexUsageStore!
     var museStore: MuseUsageStore!
+    var antigravityStore: AntigravityUsageStore!
     var usageStore: UsageStore!
     var themeStore: ThemeStore!
     var settingsStore: SettingsStore!
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             usageStore: usageStore,
             codexStore: codexStore,
             museStore: museStore,
+            antigravityStore: antigravityStore,
             themeStore: themeStore,
             settingsStore: settingsStore,
             updateStore: updateStore,
@@ -116,6 +118,7 @@ struct TokenEaterApp: App {
     private let historyWidgetStore: HistoryWidgetStore
     private let codexStore: CodexUsageStore
     private let museStore: MuseUsageStore
+    private let antigravityStore: AntigravityUsageStore
     private let usageStore: UsageStore
     private let themeStore: ThemeStore
     private let settingsStore: SettingsStore
@@ -149,6 +152,7 @@ struct TokenEaterApp: App {
         self.historyWidgetStore = HistoryWidgetStore()
         self.codexStore = CodexUsageStore()
         self.museStore = MuseUsageStore()
+        self.antigravityStore = AntigravityUsageStore()
         // The main account's store reads the folder the user chose for it,
         // `~/.claude` unless they chose another one (#294).
         let mainNotifications = NotificationService()
@@ -179,6 +183,7 @@ struct TokenEaterApp: App {
         appDelegate.historyWidgetStore = historyWidgetStore
         appDelegate.codexStore = codexStore
         appDelegate.museStore = museStore
+        appDelegate.antigravityStore = antigravityStore
         appDelegate.usageStore = usageStore
         appDelegate.themeStore = themeStore
         appDelegate.settingsStore = settingsStore

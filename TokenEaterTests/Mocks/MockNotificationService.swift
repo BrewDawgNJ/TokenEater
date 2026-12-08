@@ -93,19 +93,31 @@ final class MockNotificationService: NotificationServiceProtocol {
     }
 
     var museEvaluations: [(windows: [RateWindowSnapshot], toggles: NotificationToggles)] = []
+    var antigravityEvaluations: [(windows: [RateWindowSnapshot], toggles: NotificationToggles)] = []
     var museLoginNeededFires = 0
+    var antigravityLoginNeededFires = 0
     var museRemindersCancelled = 0
+    var antigravityRemindersCancelled = 0
 
     func evaluateMuse(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
         museEvaluations.append((windows, toggles))
+    }
+    func evaluateAntigravity(windows: [RateWindowSnapshot], toggles: NotificationToggles) {
+        antigravityEvaluations.append((windows, toggles))
     }
 
     func notifyMuseLoginNeeded(toggles: NotificationToggles) {
         museLoginNeededFires += 1
     }
+    func notifyAntigravityLoginNeeded(toggles: NotificationToggles) {
+        antigravityLoginNeededFires += 1
+    }
 
     func cancelMuseReminders() {
         museRemindersCancelled += 1
+    }
+    func cancelAntigravityReminders() {
+        antigravityRemindersCancelled += 1
     }
 
     func checkVendorHealth(_ status: VendorStatus, toggles: NotificationToggles) {

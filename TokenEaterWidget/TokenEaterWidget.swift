@@ -97,6 +97,7 @@ struct TokenEaterWidgetBundle: WidgetBundle {
         ExtraCreditsWidget()
         CodexUsageWidget()
         MuseUsageWidget()
+        AntigravityUsageWidget()
         ClaudeAccountWidget()
     }
 }

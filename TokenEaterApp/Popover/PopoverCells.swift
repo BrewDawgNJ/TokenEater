@@ -11,7 +11,8 @@ struct PopoverElementCellView: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
 
     let element: PopoverElement
 
@@ -694,7 +695,8 @@ private struct PlanBadgeCell: View {
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var museStore: MuseUsageStore
-    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore) }
+    @EnvironmentObject private var antigravityStore: AntigravityUsageStore
+    private var windowStores: WindowProviderStores { WindowProviderStores(codex: codexStore, muse: museStore, antigravity: antigravityStore) }
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -733,6 +735,10 @@ private struct PlanBadgeCell: View {
                         case .muse:
                             if let plan = museStore.planLabel {
                                 badge(provider, plan, MuseUsageStore.badgeTint)
+                            }
+                        case .antigravity:
+                            if let plan = antigravityStore.planLabel {
+                                badge(provider, plan, AntigravityUsageStore.badgeTint)
                             }
                         }
                     }

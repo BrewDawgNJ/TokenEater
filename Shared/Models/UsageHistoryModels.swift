@@ -226,6 +226,10 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
                 return model.split(separator: "-")
                     .map { word in word.prefix(1).uppercased() + word.dropFirst() }
                     .joined(separator: " ")
+            case .antigravity:
+                // No Antigravity history is read yet; named for completeness.
+                let model = String(rawValue.dropFirst("antigravity:".count))
+                return model.isEmpty ? "Antigravity" : model
             }
 
         }

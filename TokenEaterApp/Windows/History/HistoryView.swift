@@ -287,7 +287,7 @@ struct HistoryView: View {
         switch settingsStore.activeProviderMode {
         case .claude:
             target = accounts.count >= 2 ? settingsStore.focusedClaudeAccount : nil
-        case .codex, .muse:
+        case .codex, .muse, .antigravity:
             target = nil
         case .all:
             if !modeChanged, let current = store.accountFilter,
@@ -1411,6 +1411,8 @@ struct HistoryView: View {
             case .codex: palette = ["#6AAEF5", "#B695F5", "#55C8D9", "#E58FAD", "#80A8E8"]
             // Meta blues and teals, apart from Codex's violets.
             case .muse: palette = ["#3D8BFF", "#2EC4B6", "#5AA9E6", "#7FD1F2", "#4C6EF5"]
+            // Warm greens and ambers, apart from the others.
+            case .antigravity: palette = ["#34A853", "#F9AB00", "#81C995", "#FDD663", "#1E8E3E"]
             }
             let hash = family.rawValue.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }
             return Color(hex: palette[Int(hash % UInt64(palette.count))])

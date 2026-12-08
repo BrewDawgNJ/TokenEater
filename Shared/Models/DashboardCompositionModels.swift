@@ -131,6 +131,7 @@ enum HomeSection: Hashable, Identifiable, Sendable {
     case claude(AccountID)
     case codex
     case muse
+    case antigravity
 
     /// What `sectionOrder` stores: the account's own identifier (`main`,
     /// `acct-<id>`), `codex` or `muse`.
@@ -139,6 +140,7 @@ enum HomeSection: Hashable, Identifiable, Sendable {
         case .claude(let account): return account.rawValue
         case .codex: return Self.codexID
         case .muse: return Self.museID
+        case .antigravity: return Self.antigravityID
         }
     }
 
@@ -149,6 +151,7 @@ enum HomeSection: Hashable, Identifiable, Sendable {
         case .claude: return .claude
         case .codex: return .codex
         case .muse: return .muse
+        case .antigravity: return .antigravity
         }
     }
 
@@ -159,11 +162,13 @@ enum HomeSection: Hashable, Identifiable, Sendable {
         case .claude: return nil
         case .codex: self = .codex
         case .muse: self = .muse
+        case .antigravity: self = .antigravity
         }
     }
 
     static let codexID = "codex"
     static let museID = "muse"
+    static let antigravityID = "antigravity"
 
     /// Nil for anything this build would never have written, so a stored
     /// order cannot smuggle an arbitrary string into an account id.
@@ -172,6 +177,8 @@ enum HomeSection: Hashable, Identifiable, Sendable {
             self = .codex
         } else if storageID == Self.museID {
             self = .muse
+        } else if storageID == Self.antigravityID {
+            self = .antigravity
         } else if AccountID.isValid(storageID) {
             self = .claude(AccountID(rawValue: storageID))
         } else {
@@ -258,7 +265,7 @@ enum HomeSectionOrder {
     /// account land at the same place.
     static func defaultOrder(accounts: [AccountID]) -> [HomeSection] {
         accounts.filter(\.isMain).map(HomeSection.claude)
-            + [.codex, .muse]
+            + [.codex, .muse, .antigravity]
             + accounts.filter { !$0.isMain }.map(HomeSection.claude)
     }
 

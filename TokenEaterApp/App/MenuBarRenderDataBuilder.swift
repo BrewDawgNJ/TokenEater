@@ -74,7 +74,9 @@ extension MenuBarRenderer.RenderData {
             visibleProviders: Set(settings.activeProviders.filter { settings.activeProviderMode.shows($0) })
         )
         data.museSession = windowSegment(.muse, .session)
+        data.antigravitySession = windowSegment(.antigravity, .session)
         data.museWeekly = windowSegment(.muse, .weekly)
+        data.antigravityWeekly = windowSegment(.antigravity, .weekly)
         data.hasNumbers = usage.lastUsage != nil
         data.showsLastNumbers = usage.lastNumbersDate != nil
         data.hasSessionWindow = usage.hasSessionWindow

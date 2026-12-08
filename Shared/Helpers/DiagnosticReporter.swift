@@ -14,6 +14,7 @@ enum DiagnosticReporter {
         settingsStore: SettingsStore,
         codexStore: CodexUsageStore? = nil,
         museStore: MuseUsageStore? = nil,
+        antigravityStore: AntigravityUsageStore? = nil,
         accounts: AccountsStoreProtocol? = nil,
         home: String = ClaudeConfigDirResolver.realHome()
     ) -> String {
@@ -24,6 +25,7 @@ enum DiagnosticReporter {
         let extraAccounts = accounts.map { accountsSection($0, home: home) } ?? ""
         let codex = codexStore.map { codexSection($0) } ?? ""
         let muse = museStore.map { museSection($0) } ?? ""
+        let antigravity = antigravityStore.map { antigravitySection($0) } ?? ""
 
         return """
         ## TokenEater diagnostic
@@ -41,6 +43,8 @@ enum DiagnosticReporter {
         \(codex)
 
         \(muse)
+
+        \(antigravity)
         """
     }
 
@@ -239,6 +243,33 @@ enum DiagnosticReporter {
         - Auth state: \(auth)
         - Error state: \(errorStateName(store.errorState))
         - Tier: \(store.tier ?? "-")
+        - Refresh speed: \(speedName(store.currentSpeed))
+        - Effective interval: \(Int(store.effectiveInterval))s
+        - Last successful update: \(formatDate(store.lastUpdate, relative: true) ?? "never")
+        - Retry-after deadline: \(formatDate(store.retryAfterDate, relative: true) ?? "-")
+        - Last CLI error: \(store.lastAPIError?.underlyingError ?? "-")
+        \(windows)
+        """
+    }
+    @MainActor
+    private static func antigravitySection(_ store: AntigravityUsageStore) -> String {
+        let auth: String
+        switch store.authState {
+        case .notInstalled: auth = "notInstalled"
+        case .unknown: auth = "unknown"
+        case .notLoggedIn: auth = "notLoggedIn"
+        case .connected(let hasQuota): auth = hasQuota ? "connected" : "connected(noQuota)"
+        }
+        let windows = store.windows.map {
+            "- \($0.kind.rawValue): \($0.pct)%, duration \(Int($0.windowDuration))s, reset \(formatDate($0.resetDate, relative: false) ?? "-")"
+        }.joined(separator: "\n")
+        return """
+        **Antigravity**
+        - Enabled: \(store.isEnabled)
+        - Installed: \(store.isInstalled)
+        - Auth state: \(auth)
+        - Error state: \(errorStateName(store.errorState))
+        - Quota groups: \(store.lastUsage?.groups.count ?? 0)
         - Refresh speed: \(speedName(store.currentSpeed))
         - Effective interval: \(Int(store.effectiveInterval))s
         - Last successful update: \(formatDate(store.lastUpdate, relative: true) ?? "never")

@@ -50,6 +50,13 @@ extension MuseUsageStore: WindowedUsageStore {
     /// colour.
     static let badgeTint = Color(hex: "#0866FF")
 }
+extension AntigravityUsageStore: WindowedUsageStore {
+    var provider: MetricProvider { .antigravity }
+
+    /// The plan badge's tint: Meta's blue, as Codex's badge wears its plan's
+    /// colour.
+    static let badgeTint = Color(hex: "#34A853")
+}
 
 /// The window-based provider stores, looked up by provider. A value type the
 /// views build from their environment objects, so a view still observes each
@@ -58,12 +65,14 @@ extension MuseUsageStore: WindowedUsageStore {
 struct WindowProviderStores {
     let codex: CodexUsageStore
     let muse: MuseUsageStore
+    let antigravity: AntigravityUsageStore
 
     func store(for provider: MetricProvider) -> (any WindowedUsageStore)? {
         switch provider {
         case .claude: return nil
         case .codex: return codex
         case .muse: return muse
+        case .antigravity: return antigravity
         }
     }
 

@@ -157,13 +157,13 @@ struct PopoverSectionGroupingTests {
             )
             let headed = sections.filter(\.key.hasHeader)
             // One section per account and one for Codex, in the order.
-            // Muse is in the default order but has no cell in this layout,
-            // so it draws no section.
+            // Muse and Antigravity are in the default order but have no cell
+            // in this layout, so they draw no section.
             #expect(headed.map(\.key) == order.compactMap { section -> PopoverSectionGrouping.Key? in
                 switch section {
                 case .claude(let account): return .claude(account)
                 case .codex: return .codex
-                case .muse: return nil
+                case .muse, .antigravity: return nil
                 }
             })
             #expect(Set(sections.map(\.id)).count == sections.count)
