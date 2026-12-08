@@ -39,6 +39,12 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
     /// run, one per poll. Global flags go before the subcommand.
     static let arguments = ["--log-file", "/dev/null", "usage", "--json"]
 
+    /// Keeps a poll from ever updating agy: every run otherwise starts agy's
+    /// background updater, and an update is the user's call, not a menu bar
+    /// app's. agy honours the exact value `true` only: with `1` its log still
+    /// shows the updater running (checked on 1.5.26).
+    static let environment = ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"]
+
     /// The real home even in a sandboxed process, as `SharedFileService` does.
     static var realHomeDirectory: String { CLIProcess.realHomeDirectory }
 
@@ -163,14 +169,10 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
     }
 
     /// Launches the executable through `CLIProcess` (minimal environment,
-    /// watchdog, exit through `terminationHandler`).
-    ///
-    /// `AGY_CLI_DISABLE_AUTO_UPDATE=1` keeps a poll from ever updating agy:
-    /// every run otherwise spawns a background updater, and an update is the
-    /// user's call, not a menu bar app's.
+    /// watchdog, exit through `terminationHandler`), with `environment`.
     static func runProcess(executable: String, arguments: [String], timeout: TimeInterval) throws -> RunOutput {
         switch CLIProcess.run(executable: executable, arguments: arguments,
-                              environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "1"], timeout: timeout) {
+                              environment: environment, timeout: timeout) {
         case .finished(let output):
             return output
         case .timedOut:

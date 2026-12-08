@@ -107,6 +107,11 @@ struct AntigravityCLIClientTests {
         #expect(seen.arguments == ["--log-file", "/dev/null", "usage", "--json"])
     }
 
+    @Test("it turns agy's self-update off with the exact value agy honours, `true`")
+    func autoUpdateOff() {
+        #expect(AntigravityCLIClient.environment == ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"])
+    }
+
     @Test("the login file is checked under ~/.gemini, by path only")
     func authFile() {
         #expect(AntigravityCLIClient.authFilePath(home: "/Users/x") == "/Users/x/.gemini/jetski-standalone-oauth-token")
