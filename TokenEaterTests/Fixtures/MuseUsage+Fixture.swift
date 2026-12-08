@@ -36,6 +36,12 @@ enum MuseFixtures {
     """
 
     /// Verbatim capture: a subscriber before the first turn of a new window.
+    /// Verbatim from Muse 1.4.25 on Dec 7, 2026: a display-name tier, `asOfMs`,
+    /// and no duration on the window.
+    static let liveSubscribedJSON = """
+    {"schemaVersion":1,"allowance":{"tier":"Muse Code Power Usage","window":{"usedPercent":1,"resetsAtMs":1796712345000},"weekly":{"usedPercent":0,"resetsAtMs":1797206400000},"asOfMs":1796694656514,"source":"mint"},"reason":null,"hint":null}
+    """
+
     static let noUsageJSON = """
     {"schemaVersion":1,"allowance":null,"reason":"server_sent_no_usage","hint":"the server sent no usage data for this subscription; this can happen before your first use in a new window"}
     """

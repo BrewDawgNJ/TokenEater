@@ -1277,6 +1277,10 @@
 "muse.status.connected" = "Logged in with Meta";
 "muse.error.timedOut" = "Muse did not answer in time. Retrying automatically.";
 "muse.error.generic" = "Could not read Muse usage. Retrying automatically.";
+"dashboard.muse.lastFiveHours" = "Last 5 hours";
+"dashboard.muse.tokens" = "tokens";
+"dashboard.muse.sevenDays" = "7 days";
+"dashboard.muse.localSource" = "Meta reports no limit for this login. Counted from Muse's own logs.";
 "notif.title.muse.login" = "Muse login needed";
 "notif.body.muse.login" = "Run muse login to keep tracking your Muse usage";
 "capability.widgets.muse" = "One widget";

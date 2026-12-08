@@ -22,6 +22,22 @@ struct MuseUsageDecodingTests {
         #expect(allowance.observedAt == MuseFixtures.now)
     }
 
+    @Test("the live 1.4.25 answer: a 5-hour window though it names no duration, a readable tier")
+    func liveAnswer() {
+        let usage = MuseFixtures.decode(MuseFixtures.liveSubscribedJSON)
+        #expect(usage.allowance?.window?.windowDurationMins == 300)
+        #expect(usage.allowance?.observedAtMs == 1_796_694_656_514)
+        #expect(MuseTierLabel.label(for: usage.allowance?.tier) == "Power Usage")
+        let windows = MuseWindowResolver.windows(in: usage, margin: 10, schedule: .rolling,
+                                                 now: Date(timeIntervalSince1970: 1_796_694_656))
+        #expect(windows.map(\.kind) == [.session, .weekly])
+        #expect(windows.first?.pct == 1)
+        // What the widget cache keeps reads back the same.
+        let data = try? JSONEncoder().encode(usage)
+        let again = data.flatMap { try? JSONDecoder().decode(MuseUsageResponse.self, from: $0) }
+        #expect(again == usage)
+    }
+
     @Test("the verbatim no-usage capture is a trackable empty answer")
     func noUsageYet() {
         let usage = MuseFixtures.decode(MuseFixtures.noUsageJSON)
@@ -124,6 +140,20 @@ struct MuseCLIClientTests {
         #expect(seen.value?.1 == ["usage", "--json"])
     }
 
+    @Test("a real child is reaped as soon as it exits, run after run")
+    func runProcessReturnsPromptly() throws {
+        // Twenty-five runs inside the time one missed exit used to cost
+        // (the 20 s watchdog): `waitUntilExit` on a worker thread could
+        // sleep through the exit.
+        let start = Date()
+        for _ in 0 ..< 25 {
+            let output = try MuseCLIClient.runProcess(executable: "/bin/echo", arguments: ["{}"], timeout: 5)
+            #expect(output.exitCode == 0)
+            #expect(String(decoding: output.stdout, as: UTF8.self) == "{}\n")
+        }
+        #expect(Date().timeIntervalSince(start) < 10)
+    }
+
     @Test("the login file path follows XDG_CONFIG_HOME")
     func authFilePath() {
         #expect(MuseCLIClient.authFilePath(home: "/Users/x", environment: [:]) == "/Users/x/.config/muse/auth.json")
@@ -146,6 +176,37 @@ private final class LockedBox<T>: @unchecked Sendable {
 }
 
 // MARK: - Window resolution
+
+@Suite("Muse local activity")
+struct MuseLocalActivityTests {
+
+    @Test("sums the current hour and the four before it, and the whole week")
+    func sums() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let hour = Date(timeIntervalSince1970: 1_796_644_800) // on the hour
+        let now = hour.addingTimeInterval(1_800)
+        func bucket(hoursAgo: Double, _ tokens: Int) -> HistoryBucket {
+            var bucket = HistoryBucket.merging(.empty, .empty, date: hour.addingTimeInterval(-hoursAgo * 3_600))
+            bucket.tokensByModel[.muse(model: "m")] = tokens
+            return bucket
+        }
+        let activity = MuseLocalActivity.make(
+            hourly: [bucket(hoursAgo: 0, 100), bucket(hoursAgo: 4, 10), bucket(hoursAgo: 5, 1), bucket(hoursAgo: 20, 1_000)],
+            daily: [bucket(hoursAgo: 30, 5_000), bucket(hoursAgo: 60, 7_000)],
+            now: now, calendar: calendar
+        )
+        #expect(activity.lastFiveHours == 110)
+        #expect(activity.lastSevenDays == 12_000)
+        #expect(activity.lastActiveHour == hour)
+    }
+
+    @Test("nothing in a day means no last active hour")
+    func idle() {
+        let activity = MuseLocalActivity.make(hourly: [], daily: [], now: Date())
+        #expect(activity == MuseLocalActivity(lastFiveHours: 0, lastSevenDays: 0, lastActiveHour: nil))
+    }
+}
 
 @Suite("Muse window resolution")
 struct MuseWindowResolverTests {
@@ -214,7 +275,8 @@ struct MuseUsageStoreTests {
         usage: MuseUsageResponse = MuseFixtures.decode(MuseFixtures.subscribedJSON),
         error: Error? = nil,
         installed: Bool = true,
-        enabled: Bool = true
+        enabled: Bool = true,
+        localActivity: (@Sendable () async -> MuseLocalActivity?)? = nil
     ) async -> SUT {
         let repo = MockMuseUsageRepository()
         repo.stubbedUsage = usage
@@ -222,7 +284,8 @@ struct MuseUsageStoreTests {
         repo.isInstalled = installed
         let sharedFile = MockMuseSharedFileService()
         let notif = MockNotificationService()
-        let store = MuseUsageStore(repository: repo, sharedFileService: sharedFile, notificationService: notif)
+        let store = MuseUsageStore(repository: repo, sharedFileService: sharedFile, notificationService: notif,
+                                   localActivityLoader: localActivity)
         store.notifTogglesProvider = { Self.toggles() }
         if enabled {
             store.setEnabled(true)
@@ -283,6 +346,38 @@ struct MuseUsageStoreTests {
         #expect(sut.store.emptyReason == .noUsageYet)
         #expect(sut.store.authState.isTrackable)
         #expect(sut.store.errorState == .none)
+    }
+
+    @Test("with no window at all, Muse's local token counts are published")
+    func localActivityWhenNoWindow() async {
+        let activity = MuseLocalActivity(lastFiveHours: 1_200, lastSevenDays: 9_000, lastActiveHour: nil)
+        let sut = await makeSUT(usage: MuseFixtures.decode(MuseFixtures.noUsageJSON), localActivity: { activity })
+        await waitFor { sut.store.localActivity != nil }
+        #expect(sut.store.localActivity == activity)
+        #expect(sut.store.windows.isEmpty)
+        #expect(sut.store.errorState == .none)
+    }
+
+    @Test("a window replaces the local counts, and turning Muse off drops them")
+    func localActivityYieldsToWindows() async {
+        let activity = MuseLocalActivity(lastFiveHours: 1, lastSevenDays: 2, lastActiveHour: nil)
+        let sut = await makeSUT(usage: MuseFixtures.decode(MuseFixtures.noUsageJSON), localActivity: { activity })
+        await waitFor { sut.store.localActivity != nil }
+        sut.repo.stubbedUsage = MuseFixtures.decode(MuseFixtures.subscribedJSON)
+        await sut.store.refresh(force: true)
+        #expect(sut.store.localActivity == nil)
+        #expect(!sut.store.windows.isEmpty)
+
+        let off = await makeSUT(usage: MuseFixtures.decode(MuseFixtures.noUsageJSON), localActivity: { activity })
+        await waitFor { off.store.localActivity != nil }
+        off.store.setEnabled(false)
+        #expect(off.store.localActivity == nil)
+    }
+
+    private func waitFor(_ condition: () -> Bool) async {
+        for _ in 0 ..< 400 where !condition() {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     @Test("an API-key login clears the numbers and says why")

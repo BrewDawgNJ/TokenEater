@@ -1277,6 +1277,10 @@
 "muse.status.connected" = "Connecté avec Meta";
 "muse.error.timedOut" = "Muse n'a pas répondu à temps. Nouvelle tentative automatique.";
 "muse.error.generic" = "Impossible de lire l'utilisation de Muse. Nouvelle tentative automatique.";
+"dashboard.muse.lastFiveHours" = "5 dernières heures";
+"dashboard.muse.tokens" = "tokens";
+"dashboard.muse.sevenDays" = "7 jours";
+"dashboard.muse.localSource" = "Meta ne communique aucune limite pour ce compte. Compté depuis les journaux de Muse.";
 "notif.title.muse.login" = "Connexion Muse requise";
 "notif.body.muse.login" = "Lance muse login pour continuer à suivre ton utilisation de Muse";
 "capability.widgets.muse" = "Un widget";

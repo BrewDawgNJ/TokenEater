@@ -11,7 +11,7 @@ struct CombinedHistoryTests {
         let model = ModelKind.codex(model: "gpt-6-astra")
         let claude = Stub(buckets: [bucket(day, .opus5, 100)], previous: 20)
         let codex = Stub(buckets: [bucket(day, model, 200)], previous: 30, provider: .codex)
-        let service = CombinedSessionHistoryService(claude: claude, codex: codex, isCodexEnabled: { true })
+        let service = CombinedSessionHistoryService(claude: claude, codex: codex, isCodexEnabled: { true }, isMuseEnabled: { false })
         let combined = try await service.loadHistory(range: .sevenDays)
         #expect(combined.count == 1)
         #expect(combined.first?.totalActive == 300)
@@ -30,7 +30,7 @@ struct CombinedHistoryTests {
         let service = CombinedSessionHistoryService(
             claude: Stub(buckets: [bucket(day, .opus5, 100)], previous: 20),
             codex: Stub(buckets: [bucket(day, .codex(model: "gpt-6-astra"), 200)], previous: 30, provider: .codex),
-            isCodexEnabled: { false }
+            isCodexEnabled: { false }, isMuseEnabled: { false }
         )
         let combined = try await service.loadHistory(range: .sevenDays)
         #expect(combined.first?.totalActive == 100)
@@ -43,7 +43,7 @@ struct CombinedHistoryTests {
         let service = CombinedSessionHistoryService(
             claude: Stub(buckets: [bucket(day, .opus5, 100)], previous: 20),
             codex: Stub(provider: .codex, fails: true),
-            isCodexEnabled: { true }
+            isCodexEnabled: { true }, isMuseEnabled: { false }
         )
         let combined = try await service.loadHistory(range: .sevenDays)
         #expect(combined.first?.totalActive == 100)
@@ -57,7 +57,7 @@ struct CombinedHistoryTests {
             claude: Stub(buckets: [bucket(day, .opus5, 100)], previous: 20),
             codex: Stub(buckets: [bucket(day, .codex(model: "gpt-6-astra"), 200)],
                         previous: 30, provider: .codex),
-            isCodexEnabled: { true }
+            isCodexEnabled: { true }, isMuseEnabled: { false }
         )
         let store = HistoryStore(service: service)
         store.reload()
@@ -84,7 +84,7 @@ struct CombinedHistoryTests {
     func codexOnly() async throws {
         let service = CombinedSessionHistoryService(
             claude: Stub(), codex: Stub(buckets: [bucket(Date(), .codex(model: "future"), 200)]),
-            isCodexEnabled: { true }
+            isCodexEnabled: { true }, isMuseEnabled: { false }
         )
         #expect(try await service.loadHistory(range: .sevenDays).first?.totalActive == 200)
     }
@@ -96,7 +96,7 @@ struct CombinedHistoryTests {
         let service = CombinedSessionHistoryService(
             claude: Stub(buckets: [bucket(day, .opus5, 100)]),
             codex: Stub(buckets: [bucket(day, .codex(model: "future"), 200), bucket(yesterday, .codex(model: "future"), 50)]),
-            isCodexEnabled: { true }
+            isCodexEnabled: { true }, isMuseEnabled: { false }
         )
         let shared = MockSharedFileService()
         var reloads = 0
@@ -216,7 +216,7 @@ struct CombinedHistoryTests {
         defer { roots.cleanup() }
         let both: @Sendable () -> [ClaudeHistoryRoot] = { [roots.main, roots.work] }
         let service = { (filter: AccountID?) in
-            CombinedSessionHistoryService(claudeRoots: both, accountFilter: filter, isCodexEnabled: { false })
+            CombinedSessionHistoryService(claudeRoots: both, accountFilter: filter, isCodexEnabled: { false }, isMuseEnabled: { false })
         }
 
         #expect(try await total(service(nil)) == 140)
@@ -234,7 +234,7 @@ struct CombinedHistoryTests {
         defer { roots.cleanup() }
         let service = CombinedSessionHistoryService(
             claudeRoots: { [roots.main, roots.work] },
-            isCodexEnabled: { false }
+            isCodexEnabled: { false }, isMuseEnabled: { false }
         )
         _ = try await service.loadHistory(range: .sevenDays)
 
@@ -251,7 +251,7 @@ struct CombinedHistoryTests {
         let service = CombinedSessionHistoryService(
             claude: Stub(previous: 20),
             codex: Stub(previous: 30, provider: .codex),
-            isCodexEnabled: { true }
+            isCodexEnabled: { true }, isMuseEnabled: { false }
         )
         #expect(try await service.loadPreviousPeriodActiveTokens(range: .sevenDays) == [.claude: 20, .codex: 30])
     }
@@ -273,7 +273,7 @@ struct CombinedHistoryTests {
             return CombinedSessionHistoryService(
                 claude: Stub(buckets: [self.bucket(day, .opus5, tokens)]),
                 codex: Stub(),
-                isCodexEnabled: { false }
+                isCodexEnabled: { false }, isMuseEnabled: { false }
             )
         })
         store.reload()

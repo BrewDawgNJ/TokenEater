@@ -167,6 +167,13 @@ final class MuseCLIClient: MuseCLIClientProtocol, @unchecked Sendable {
         task.standardOutput = stdout
         task.standardError = stderr
 
+        // The exit is signalled through `terminationHandler`, never
+        // `waitUntilExit()`: that one spins the calling thread's run loop and,
+        // on a dispatch worker thread, can miss the exit and sleep forever.
+        // Each such miss cost a 20 s watchdog timeout and leaked a thread.
+        let done = DispatchSemaphore(value: 0)
+        task.terminationHandler = { _ in done.signal() }
+
         do {
             try task.run()
         } catch {
@@ -190,11 +197,6 @@ final class MuseCLIClient: MuseCLIClientProtocol, @unchecked Sendable {
             group.leave()
         }
 
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .utility).async {
-            task.waitUntilExit()
-            done.signal()
-        }
         if done.wait(timeout: .now() + timeout) == .timedOut {
             task.terminate()
             logger.info("muse usage timed out after \(Int(timeout))s")

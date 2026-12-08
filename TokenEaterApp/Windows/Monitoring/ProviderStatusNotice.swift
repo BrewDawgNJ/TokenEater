@@ -118,6 +118,8 @@ struct ProviderStatusNotice: View {
 
     private var showsNoWindows: Bool {
         guard let store = windowStores.store(for: provider) else { return false }
+        // Muse's activity card already says why it has no percentage.
+        if provider == .muse, museStore.emptyReason != nil { return false }
         return store.windows.isEmpty && store.errorState == .none && !store.isLoading
     }
 

@@ -391,7 +391,13 @@ struct MonitoringView: View {
         case (.hero, .codex):
             windowHero(WindowHeroCard(store: codexStore), store: codexStore)
         case (.hero, .muse):
-            windowHero(WindowHeroCard(store: museStore), store: museStore)
+            // An answer with no window at all (no allowance sent, or nothing
+            // to track) has no percentage: show Muse's own token counts.
+            if museStore.windows.isEmpty, museStore.emptyReason != nil, museStore.errorState == .none {
+                MuseActivityCard(activity: museStore.localActivity)
+            } else {
+                windowHero(WindowHeroCard(store: museStore), store: museStore)
+            }
 
         case (.windows, .claude):
             // The hero already shows one window, so the grid never repeats it.

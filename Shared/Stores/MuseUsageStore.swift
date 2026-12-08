@@ -36,6 +36,10 @@ final class MuseUsageStore: ObservableObject {
     @Published private(set) var emptyHint: String?
     /// Snapshot of the most recent failure, for the diagnostic report.
     @Published private(set) var lastAPIError: LastAPIError?
+    /// Tokens from Muse's own logs, published only while the CLI reports no
+    /// window (a login whose server sends no allowance): the dashboard draws
+    /// these instead of a 0% that would read as "unused".
+    @Published private(set) var localActivity: MuseLocalActivity?
 
     // MARK: - Public Properties
 
@@ -95,6 +99,8 @@ final class MuseUsageStore: ObservableObject {
 
     private var refreshGeneration = 0
     private var refreshTask: Task<Void, Never>?
+    private var localActivityTask: Task<Void, Never>?
+    private let localActivityLoader: (@Sendable () async -> MuseLocalActivity?)?
     private var autoRefreshTask: Task<Void, Never>?
 
     private(set) var currentSpeed: RefreshSpeed = .normal
@@ -111,11 +117,13 @@ final class MuseUsageStore: ObservableObject {
     init(
         repository: MuseUsageRepositoryProtocol = MuseUsageRepository(),
         sharedFileService: MuseSharedFileServiceProtocol = MuseSharedFileService(),
-        notificationService: NotificationServiceProtocol = NotificationService()
+        notificationService: NotificationServiceProtocol = NotificationService(),
+        localActivityLoader: (@Sendable () async -> MuseLocalActivity?)? = MuseUsageStore.loadLocalActivity
     ) {
         self.repository = repository
         self.sharedFileService = sharedFileService
         self.notificationService = notificationService
+        self.localActivityLoader = localActivityLoader
         self.authState = repository.isInstalled ? .unknown : .notInstalled
     }
 
@@ -349,14 +357,43 @@ final class MuseUsageStore: ObservableObject {
                 authState = .untrackable(reason)
                 clearNumbers()
             }
+            refreshLocalActivity()
             WidgetReloader.scheduleReload()
             return
         }
 
         updateUI(from: usage)
         authState = .subscribed(tier: tier)
+        refreshLocalActivity()
         WidgetReloader.scheduleReload()
         evaluateNotifications()
+    }
+
+    /// Reads the local token counts while there is no window to draw, and
+    /// drops them as soon as there is one. An answer that lands after the
+    /// provider was turned off, or after a newer refresh, writes nothing.
+    private func refreshLocalActivity() {
+        localActivityTask?.cancel()
+        guard windows.isEmpty, let loader = localActivityLoader else {
+            localActivity = nil
+            return
+        }
+        let generation = refreshGeneration
+        localActivityTask = Task { [weak self] in
+            let activity = await loader()
+            guard let self, !Task.isCancelled, generation == self.refreshGeneration,
+                  self.isEnabled, self.windows.isEmpty else { return }
+            self.localActivity = activity
+        }
+    }
+
+    /// The default reader: History's Muse cache, the last 24 hours hourly
+    /// and the last 7 days, so it parses only what History has not seen.
+    nonisolated static let loadLocalActivity: @Sendable () async -> MuseLocalActivity? = {
+        let service = SessionHistoryService(source: .muse)
+        guard let daily = try? await service.loadHistory(range: .sevenDays),
+              let hourly = try? await service.loadHistory(range: .twentyFourHours) else { return nil }
+        return MuseLocalActivity.make(hourly: hourly, daily: daily, now: Date())
     }
 
     private func updateUI(from usage: MuseUsageResponse) {
@@ -397,6 +434,8 @@ final class MuseUsageStore: ObservableObject {
 
     private func resetState() {
         clearNumbers()
+        localActivityTask?.cancel()
+        localActivity = nil
         emptyReason = nil
         emptyHint = nil
         lastUpdate = nil
