@@ -36,4 +36,8 @@ protocol AntigravityCLIClientProtocol: Sendable {
 
     /// Runs `agy usage --json` and decodes its answer.
     func fetchUsage() async throws -> AntigravityUsageResponse
+
+    /// The account's tier as agy names it ("Google AI Ultra"), nil when agy
+    /// names none. Opens and deletes an ACP session; call it rarely.
+    func fetchTier() async throws -> String?
 }

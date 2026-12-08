@@ -21,6 +21,10 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
 
     typealias Runner = @Sendable (_ executable: String, _ arguments: [String], _ timeout: TimeInterval) throws -> RunOutput
 
+    /// Opens an ACP session and returns what its answer said (see
+    /// `runTierProbe`). Injected so tests never launch agy.
+    typealias TierProbe = @Sendable (_ executable: String, _ directory: String, _ timeout: TimeInterval) -> AntigravityTier.Probe?
+
     // MARK: - Type Properties
 
     /// Where the CLI is installed, in the order a login shell would find them:
@@ -98,17 +102,23 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
     private let candidates: [String]
     private let isExecutable: @Sendable (String) -> Bool
     private let runner: Runner
+    private let tierProbe: TierProbe
+    private let tierDirectory: String
 
     // MARK: - Initializers
 
     init(
         candidates: [String] = AntigravityCLIClient.defaultCandidates(),
         isExecutable: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
-        runner: @escaping Runner = { try AntigravityCLIClient.runProcess(executable: $0, arguments: $1, timeout: $2) }
+        runner: @escaping Runner = { try AntigravityCLIClient.runProcess(executable: $0, arguments: $1, timeout: $2) },
+        tierProbe: @escaping TierProbe = { AntigravityCLIClient.runTierProbe(executable: $0, directory: $1, timeout: $2) },
+        tierDirectory: String = AntigravityCLIClient.defaultTierDirectory()
     ) {
         self.candidates = candidates
         self.isExecutable = isExecutable
         self.runner = runner
+        self.tierProbe = tierProbe
+        self.tierDirectory = tierDirectory
     }
 
     // MARK: - AntigravityCLIClientProtocol
@@ -133,7 +143,86 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
         return try Self.decode(output)
     }
 
+    /// Asks agy for the account's tier ("Google AI Ultra"), which `agy usage`
+    /// does not report. The only place agy says it is the answer to an ACP
+    /// `session/new`, so this opens a session, reads the tier and deletes the
+    /// session's conversation with agy's own `agy conversations clean`, since
+    /// opening one writes an empty conversation to agy's history. The session
+    /// opens in `tierDirectory`, a folder of TokenEater's, so `agy --continue`
+    /// in a project folder never lands on it. No prompt is sent and no model
+    /// turn runs. The store calls this at most once a day.
+    func fetchTier() async throws -> String? {
+        guard let executable = executablePath else { throw AntigravityCLIError.notInstalled }
+        let probe = self.tierProbe
+        let runner = self.runner
+        let directory = self.tierDirectory
+        let result: AntigravityTier.Probe? = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                let result = probe(executable, directory, Self.timeout)
+                if let session = result?.sessionId {
+                    _ = try? runner(executable, Self.cleanArguments(session: session), Self.timeout)
+                }
+                continuation.resume(returning: result)
+            }
+        }
+        try Task.checkCancellation()
+        guard let result else { throw AntigravityCLIError.unreadableOutput }
+        if result.needsSignIn { throw AntigravityCLIError.notLoggedIn }
+        return result.tierName
+    }
+
     // MARK: - Type Methods
+
+    /// Where the tier check opens its session: a folder of TokenEater's own,
+    /// never one of the user's projects.
+    static func defaultTierDirectory(home: String = realHomeDirectory) -> String {
+        home + "/Library/Caches/com.tokeneater.app/agy-tier-check"
+    }
+
+    /// `agy acp`, the Agent Client Protocol server, with no log file.
+    static let tierArguments = ["--log-file", "/dev/null", "acp"]
+
+    /// Deletes exactly the tier check's own conversation, without asking.
+    static func cleanArguments(session: String) -> [String] {
+        ["--log-file", "/dev/null", "conversations", "clean", "--yes", session]
+    }
+
+    /// The two requests of a tier check: the handshake, then a new session
+    /// in `directory`. Nothing is ever prompted.
+    static func tierRequests(directory: String) -> Data {
+        let requests: [[String: Any]] = [
+            ["jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": ["protocolVersion": 1, "clientCapabilities": [String: Any]()]],
+            ["jsonrpc": "2.0", "id": AntigravityTier.sessionRequestID, "method": "session/new",
+             "params": ["cwd": directory, "mcpServers": [Any]()]],
+        ]
+        var data = Data()
+        for request in requests {
+            if let line = try? JSONSerialization.data(withJSONObject: request) {
+                data.append(line)
+                data.append(0x0A)
+            }
+        }
+        return data
+    }
+
+    /// Runs `agy acp`, sends `tierRequests`, keeps its input open until the
+    /// session's answer arrives (agy quits unanswered on an early end of
+    /// input), then lets it go. Nil when the launch failed or no answer came
+    /// within `timeout`.
+    static func runTierProbe(executable: String, directory: String, timeout: TimeInterval) -> AntigravityTier.Probe? {
+        let outcome = CLIProcess.converse(
+            executable: executable, arguments: tierArguments, environment: environment,
+            directory: directory, input: tierRequests(directory: directory), timeout: timeout,
+            isDone: { AntigravityTier.parse($0) != nil }
+        )
+        guard let outcome, outcome.completed else {
+            logger.info("agy tier check got no answer")
+            return nil
+        }
+        return AntigravityTier.parse(outcome.stdout)
+    }
 
     /// Maps one run to a payload or a typed failure. Pure.
     static func decode(_ output: RunOutput) throws -> AntigravityUsageResponse {

@@ -235,13 +235,23 @@ struct AntigravityUsageStoreTests {
         repo.isInstalled = installed
         let sharedFile = MockAntigravitySharedFileService()
         let notif = MockNotificationService()
-        let store = AntigravityUsageStore(repository: repo, sharedFileService: sharedFile, notificationService: notif)
+        let store = AntigravityUsageStore(repository: repo, sharedFileService: sharedFile, notificationService: notif,
+                                          defaults: Self.freshDefaults())
         store.notifTogglesProvider = { Self.toggles() }
         if enabled {
             store.setEnabled(true)
             await store.refresh(force: true)
         }
         return SUT(store: store, repo: repo, sharedFile: sharedFile, notif: notif)
+    }
+
+    /// A defaults domain of the test's own, so a tier checked in one test is
+    /// never scheduled away in the next.
+    nonisolated static func freshDefaults() -> UserDefaults {
+        let name = "AntigravityUsageStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
     }
 
     nonisolated static func toggles(antigravity: WindowProviderNotificationToggles = .default) -> NotificationToggles {
@@ -442,5 +452,179 @@ struct CodexCreditsDisplayTests {
         #expect(CodexCredits(hasCredits: true, balance: "12").displayBalance == 12.0.formatted(.number.precision(.fractionLength(0...2))))
         #expect(CodexCredits(hasCredits: true, balance: "n/a").displayBalance == "n/a")
         #expect(CodexCredits(hasCredits: true, balance: nil).displayBalance == nil)
+    }
+}
+
+// MARK: - Tier
+
+@Suite("Antigravity tier")
+struct AntigravityTierTests {
+
+    private static let sessionAnswer = """
+    {"jsonrpc":"2.0","result":{"protocolVersion":1,"agentCapabilities":{"_meta":{"antigravity":{"tier":true}}}},"id":1}
+    {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"S1","update":{"sessionUpdate":"usage_update","used":0}}}
+    {"jsonrpc":"2.0","result":{"sessionId":"S1","models":{"availableModels":[]},"_meta":{"antigravity":{"tier":{"name":"Google AI Ultra","id":"g1-ultra-lite-tier","upgradeUri":"https://antigravity.google/g1-upgrade"}}}},"id":2}
+    """
+
+    @Test("the session's answer carries the session id and the tier's name")
+    func parse() {
+        let probe = AntigravityTier.parse(Data(Self.sessionAnswer.utf8))
+        #expect(probe == AntigravityTier.Probe(sessionId: "S1", tierName: "Google AI Ultra"))
+    }
+
+    @Test("a refused session means agy is signed out; no answer yet is nil")
+    func parseOther() {
+        let refused = #"{"jsonrpc":"2.0","error":{"code":-32000,"message":"Authentication required"},"id":2}"#
+        #expect(AntigravityTier.parse(Data(refused.utf8))?.needsSignIn == true)
+        let handshakeOnly = #"{"jsonrpc":"2.0","result":{"protocolVersion":1},"id":1}"#
+        #expect(AntigravityTier.parse(Data(handshakeOnly.utf8)) == nil)
+        #expect(AntigravityTier.parse(Data("not json\n".utf8)) == nil)
+    }
+
+    @Test("the badge drops the brand and a trailing Quota or Tier")
+    func shortLabel() {
+        #expect(AntigravityTier.shortLabel("Google AI Ultra") == "Ultra")
+        #expect(AntigravityTier.shortLabel("Google AI Pro") == "Pro")
+        #expect(AntigravityTier.shortLabel("Antigravity Starter Quota") == "Starter")
+        #expect(AntigravityTier.shortLabel("Enterprise") == "Enterprise")
+        #expect(AntigravityTier.shortLabel("Google") == "Google")
+    }
+
+    @Test("the requests open a session in TokenEater's folder and prompt nothing")
+    func requests() throws {
+        let lines = String(decoding: AntigravityCLIClient.tierRequests(directory: "/x/agy-tier-check"), as: UTF8.self)
+            .split(separator: "\n")
+        #expect(lines.count == 2)
+        let session = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
+        #expect(session["method"] as? String == "session/new")
+        #expect((session["params"] as? [String: Any])?["cwd"] as? String == "/x/agy-tier-check")
+        #expect(!lines.contains { $0.contains("session/prompt") })
+        #expect(AntigravityCLIClient.defaultTierDirectory(home: "/Users/x")
+                == "/Users/x/Library/Caches/com.tokeneater.app/agy-tier-check")
+    }
+
+    @Test("the client returns the tier, then deletes exactly that session's conversation")
+    func fetchTierCleansUp() async throws {
+        let seen = LockedArgs()
+        let client = AntigravityCLIClient(
+            candidates: ["/a/agy"], isExecutable: { _ in true },
+            runner: { executable, arguments, _ in
+                seen.set(executable, arguments)
+                return AntigravityCLIClient.RunOutput(exitCode: 0, stdout: Data(), stderr: Data())
+            },
+            tierProbe: { _, directory, _ in
+                #expect(directory == "/tmp/te-agy-tier-test")
+                return AntigravityTier.Probe(sessionId: "S1", tierName: "Google AI Ultra")
+            },
+            tierDirectory: "/tmp/te-agy-tier-test"
+        )
+        #expect(try await client.fetchTier() == "Google AI Ultra")
+        #expect(seen.arguments == ["--log-file", "/dev/null", "conversations", "clean", "--yes", "S1"])
+    }
+
+    @Test("signed out, or no answer: it throws and deletes nothing")
+    func fetchTierFailures() async {
+        let cleaned = LockedCount()
+        func client(_ probe: AntigravityTier.Probe?) -> AntigravityCLIClient {
+            AntigravityCLIClient(
+                candidates: ["/a/agy"], isExecutable: { _ in true },
+                runner: { _, _, _ in
+                    cleaned.bump()
+                    return AntigravityCLIClient.RunOutput(exitCode: 0, stdout: Data(), stderr: Data())
+                },
+                tierProbe: { _, _, _ in probe },
+                tierDirectory: "/tmp/te-agy-tier-test"
+            )
+        }
+        await #expect(throws: AntigravityCLIError.notLoggedIn) {
+            try await client(AntigravityTier.Probe(needsSignIn: true)).fetchTier()
+        }
+        await #expect(throws: AntigravityCLIError.unreadableOutput) { try await client(nil).fetchTier() }
+        #expect(cleaned.value == 0)
+    }
+}
+
+@Suite("Antigravity tier in the store")
+@MainActor
+struct AntigravityStoreTierTests {
+
+    private func makeStore(_ repo: MockAntigravityUsageRepository, defaults: UserDefaults) -> AntigravityUsageStore {
+        let store = AntigravityUsageStore(repository: repo, sharedFileService: MockAntigravitySharedFileService(),
+                                          notificationService: MockNotificationService(), defaults: defaults)
+        store.notifTogglesProvider = { AntigravityUsageStoreTests.toggles() }
+        store.setEnabled(true)
+        return store
+    }
+
+    private func settle(until done: () -> Bool) async {
+        for _ in 0..<200 where !done() {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
+    @Test("an answer brings the tier once a day, shown short on the badge and the Settings card")
+    func checkedOnce() async {
+        let repo = MockAntigravityUsageRepository()
+        let defaults = AntigravityUsageStoreTests.freshDefaults()
+        let store = makeStore(repo, defaults: defaults)
+        await store.refresh(force: true)
+        await settle { store.tierName != nil }
+        #expect(store.tierName == "Google AI Ultra")
+        #expect(store.planLabel == "Ultra")
+        #expect(store.connectionStatus.contains("Ultra"))
+
+        await store.refresh(force: true)
+        await settle { false }
+        #expect(repo.tierCallCount == 1)
+
+        let relaunched = makeStore(MockAntigravityUsageRepository(), defaults: defaults)
+        #expect(relaunched.planLabel == "Ultra")
+        store.setEnabled(false)
+        relaunched.setEnabled(false)
+    }
+
+    @Test("a sign-in change asks again at the next answer")
+    func authChange() async {
+        let repo = MockAntigravityUsageRepository()
+        let store = makeStore(repo, defaults: AntigravityUsageStoreTests.freshDefaults())
+        await store.refresh(force: true)
+        await settle { repo.tierCallCount == 1 && store.tierName != nil }
+        repo.stubbedTier = "Google AI Pro"
+        store.handleAuthChange()
+        await store.refresh(force: true)
+        await settle { store.tierName == "Google AI Pro" }
+        #expect(repo.tierCallCount == 2)
+        #expect(store.planLabel == "Pro")
+        store.setEnabled(false)
+    }
+
+    @Test("a failed check keeps the last tier and waits an hour, not a day")
+    func failure() async throws {
+        let repo = MockAntigravityUsageRepository()
+        repo.stubbedTierError = AntigravityCLIError.timedOut
+        let defaults = AntigravityUsageStoreTests.freshDefaults()
+        defaults.set("Google AI Ultra", forKey: AntigravityUsageStore.tierKey)
+        let store = makeStore(repo, defaults: defaults)
+        await store.refresh(force: true)
+        await settle { repo.tierCallCount == 1 }
+        await settle { false }
+        #expect(store.planLabel == "Ultra")
+        let next = try #require(defaults.object(forKey: AntigravityUsageStore.tierNextCheckKey) as? Date)
+        #expect(next.timeIntervalSinceNow < AntigravityUsageStore.tierRetryInterval + 5)
+        #expect(next.timeIntervalSinceNow > AntigravityUsageStore.tierRetryInterval - 60)
+        store.setEnabled(false)
+    }
+
+    @Test("signed out, the tier goes")
+    func signedOut() async {
+        let repo = MockAntigravityUsageRepository()
+        let defaults = AntigravityUsageStoreTests.freshDefaults()
+        defaults.set("Google AI Ultra", forKey: AntigravityUsageStore.tierKey)
+        repo.stubbedError = AntigravityCLIError.notLoggedIn
+        let store = makeStore(repo, defaults: defaults)
+        await store.refresh(force: true)
+        #expect(store.tierName == nil)
+        #expect(defaults.string(forKey: AntigravityUsageStore.tierKey) == nil)
+        store.setEnabled(false)
     }
 }

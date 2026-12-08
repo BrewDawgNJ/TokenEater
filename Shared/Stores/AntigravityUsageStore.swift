@@ -43,9 +43,20 @@ final class AntigravityUsageStore: ObservableObject {
     /// Logged out while an older snapshot is still worth showing.
     var isAwaitingRefresh: Bool { errorState == .tokenUnavailable && lastUsage != nil }
 
-    /// agy names no plan in its answer ("your weekly limit is tied directly
-    /// to your individual tier"), so there is no badge to draw.
-    var planLabel: String? { nil }
+    /// The account's tier as agy names it ("Google AI Ultra"). `agy usage`
+    /// does not carry it, so it comes from `fetchTier()`, which opens and
+    /// deletes an ACP session: checked at most once a day
+    /// (`tierCheckInterval`), again after a sign-in change, and an hour later
+    /// after a failed check. Kept between launches.
+    @Published private(set) var tierName: String?
+
+    /// The tier as the badge says it ("Ultra").
+    var planLabel: String? { tierName.map(AntigravityTier.shortLabel) }
+
+    static let tierKey = "antigravityTier"
+    static let tierNextCheckKey = "antigravityTierNextCheck"
+    static let tierCheckInterval: TimeInterval = 86_400
+    static let tierRetryInterval: TimeInterval = 3_600
 
     var pacingMargin: Int = 10 {
         didSet {
@@ -75,6 +86,7 @@ final class AntigravityUsageStore: ObservableObject {
             return String(localized: "antigravity.status.notLoggedIn")
         case .connected(let hasQuota):
             var status = String(localized: "antigravity.status.connected")
+            if let planLabel { status += " · " + planLabel }
             if !hasQuota { status += " · " + String(localized: "antigravity.status.noQuota") }
             return status
         }
@@ -89,6 +101,8 @@ final class AntigravityUsageStore: ObservableObject {
     private let repository: AntigravityUsageRepositoryProtocol
     private let sharedFileService: AntigravitySharedFileServiceProtocol
     private let notificationService: NotificationServiceProtocol
+    private let defaults: UserDefaults
+    private var tierTask: Task<Void, Never>?
 
     private var refreshGeneration = 0
     private var refreshTask: Task<Void, Never>?
@@ -108,12 +122,15 @@ final class AntigravityUsageStore: ObservableObject {
     init(
         repository: AntigravityUsageRepositoryProtocol = AntigravityUsageRepository(),
         sharedFileService: AntigravitySharedFileServiceProtocol = AntigravitySharedFileService(),
-        notificationService: NotificationServiceProtocol = NotificationService()
+        notificationService: NotificationServiceProtocol = NotificationService(),
+        defaults: UserDefaults = .standard
     ) {
         self.repository = repository
         self.sharedFileService = sharedFileService
         self.notificationService = notificationService
+        self.defaults = defaults
         self.authState = repository.isInstalled ? .unknown : .notInstalled
+        self.tierName = defaults.string(forKey: Self.tierKey)
     }
 
     // MARK: - Public Methods
@@ -217,6 +234,8 @@ final class AntigravityUsageStore: ObservableObject {
         refreshGeneration += 1
         retryAfterDate = nil
         consecutiveFailures = 0
+        // Another login may have another tier: ask at the next answer.
+        defaults.removeObject(forKey: Self.tierNextCheckKey)
         switchToFastMode()
     }
 
@@ -317,6 +336,8 @@ final class AntigravityUsageStore: ObservableObject {
                 let wasLoggedIn = authState.isTrackable
                 authState = .notLoggedIn
                 errorState = .tokenUnavailable
+                setTier(nil)
+                defaults.removeObject(forKey: Self.tierNextCheckKey)
                 if wasLoggedIn { notifyLoginNeeded() }
             case .timedOut, .launchFailed, .failed, .unreadableOutput:
                 backOff()
@@ -338,6 +359,7 @@ final class AntigravityUsageStore: ObservableObject {
         retryAfterDate = nil
         consecutiveFailures = 0
         authState = .connected(hasQuota: usage.hasQuota)
+        checkTierIfDue()
 
         if usage.hasQuota {
             lastUsage = usage
@@ -347,6 +369,35 @@ final class AntigravityUsageStore: ObservableObject {
             clearNumbers()
         }
         WidgetReloader.scheduleReload()
+    }
+
+    /// Asks agy for the tier when no check is scheduled before now. One check
+    /// at a time; a success schedules the next a day out, a failure an hour.
+    private func checkTierIfDue(now: Date = Date()) {
+        guard tierTask == nil else { return }
+        if let next = defaults.object(forKey: Self.tierNextCheckKey) as? Date, next > now { return }
+        defaults.set(now.addingTimeInterval(Self.tierRetryInterval), forKey: Self.tierNextCheckKey)
+        tierTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.tierTask = nil }
+            do {
+                let name = try await self.repository.fetchTier()
+                guard self.isEnabled, !Task.isCancelled else { return }
+                self.setTier(name)
+                self.defaults.set(Date().addingTimeInterval(Self.tierCheckInterval), forKey: Self.tierNextCheckKey)
+            } catch AntigravityCLIError.notLoggedIn {
+                guard self.isEnabled else { return }
+                self.setTier(nil)
+            } catch {
+                // Retry scheduled above, an hour out.
+            }
+        }
+    }
+
+    private func setTier(_ name: String?) {
+        guard name != tierName else { return }
+        tierName = name
+        if let name { defaults.set(name, forKey: Self.tierKey) } else { defaults.removeObject(forKey: Self.tierKey) }
     }
 
     private func applyWindows(from usage: AntigravityUsageResponse) {

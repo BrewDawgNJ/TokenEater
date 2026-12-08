@@ -36,4 +36,8 @@ final class AntigravityUsageRepository: AntigravityUsageRepositoryProtocol, @unc
         }
         return usage
     }
+
+    func fetchTier() async throws -> String? {
+        try await client.fetchTier()
+    }
 }

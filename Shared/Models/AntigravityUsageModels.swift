@@ -176,3 +176,62 @@ struct CachedAntigravityUsage: Codable, Equatable {
     let usage: AntigravityUsageResponse
     let fetchDate: Date
 }
+
+// MARK: - Tier
+
+/// The account's tier as agy's ACP server names it when a session opens
+/// (`session/new`'s `_meta.antigravity.tier`: "Google AI Ultra", "Antigravity
+/// Starter Quota"). `agy usage` does not carry it. See
+/// `AntigravityCLIClient.fetchTier()` for how it is read.
+enum AntigravityTier {
+    /// What one tier check learned from the server's answer lines: the
+    /// session to delete afterwards, and the tier's name.
+    struct Probe: Equatable, Sendable {
+        var sessionId: String?
+        var tierName: String?
+        /// The server refused the session: agy is signed out.
+        var needsSignIn = false
+    }
+
+    /// The `id` of the `session/new` request, whose answer carries the tier.
+    static let sessionRequestID = 2
+
+    /// Reads the answer to `session/new` out of the JSON-RPC lines the
+    /// server printed. Pure; lines that are not JSON are skipped.
+    static func parse(_ output: Data) -> Probe? {
+        for line in String(decoding: output, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  (object["id"] as? Int) == sessionRequestID else { continue }
+            if let error = object["error"] as? [String: Any] {
+                let message = (error["message"] as? String ?? "").lowercased()
+                return Probe(needsSignIn: message.contains("authentication") || message.contains("sign in"))
+            }
+            let result = object["result"] as? [String: Any]
+            let meta = (result?["_meta"] as? [String: Any])?["antigravity"] as? [String: Any]
+            let name = ((meta?["tier"] as? [String: Any])?["name"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return Probe(sessionId: result?["sessionId"] as? String,
+                         tierName: name?.isEmpty == false ? name : nil)
+        }
+        return nil
+    }
+
+    /// The tier as a badge says it, as short as the other providers' ("Max
+    /// 5x", "BUSINESS", "Power Usage"): the brand in front and a trailing
+    /// "Quota" or "Tier" go ("Google AI Ultra" → "Ultra", "Antigravity
+    /// Starter Quota" → "Starter").
+    static func shortLabel(_ name: String) -> String {
+        var label = name.trimmingCharacters(in: .whitespaces)
+        for prefix in ["Google AI ", "Google ", "Antigravity "]
+        where label.lowercased().hasPrefix(prefix.lowercased()) && label.count > prefix.count {
+            label = String(label.dropFirst(prefix.count))
+            break
+        }
+        for suffix in [" Quota", " Tier"]
+        where label.lowercased().hasSuffix(suffix.lowercased()) && label.count > suffix.count {
+            label = String(label.dropLast(suffix.count))
+            break
+        }
+        return label
+    }
+}

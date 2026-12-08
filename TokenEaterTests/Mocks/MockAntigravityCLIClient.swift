@@ -6,6 +6,14 @@ final class MockAntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked S
     var stubbedError: Error?
     var fetchCallCount = 0
 
+    var stubbedTier: String? = "Google AI Ultra"
+    var tierCallCount = 0
+
+    func fetchTier() async throws -> String? {
+        tierCallCount += 1
+        return stubbedTier
+    }
+
     func fetchUsage() async throws -> AntigravityUsageResponse {
         fetchCallCount += 1
         if let stubbedError { throw stubbedError }
