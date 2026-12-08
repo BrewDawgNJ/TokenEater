@@ -105,6 +105,12 @@ struct ProviderHeroFace: View {
                 face(ring: .medium, resetWords: false, dayOnly: true)
                 face(ring: .small, resetWords: false, dayOnly: true)
             }
+            // A row of five sections leaves too little for any ring beside a
+            // full reset line. The clock time goes next, and the countdown
+            // and the ring stay ("3h14"); the ringless face below keeps the
+            // whole line for anything narrower still.
+            face(ring: .medium, resetWords: false, clock: false)
+            face(ring: .small, resetWords: false, clock: false)
             face(ring: .none, resetWords: true)
         }
     }
@@ -117,7 +123,7 @@ struct ProviderHeroFace: View {
 
     /// - Parameter resetWords: whether the reset line starts with its
     ///   "resets in" words. Either way it sheds what does not fit.
-    private func face(ring: RingSize, resetWords: Bool, dayOnly: Bool = false) -> some View {
+    private func face(ring: RingSize, resetWords: Bool, dayOnly: Bool = false, clock: Bool = true) -> some View {
         HStack(alignment: .center, spacing: ring.spacing) {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 // The provider mark stands where the status dot used to, so it
@@ -158,10 +164,12 @@ struct ProviderHeroFace: View {
                     lastNumbersLine(lastNumbersDate)
                 } else {
                     ViewThatFits(in: .horizontal) {
-                        if resetWords {
-                            resetLine(words: true, clock: true, dayOnly: dayOnly)
+                        if clock {
+                            if resetWords {
+                                resetLine(words: true, clock: true, dayOnly: dayOnly)
+                            }
+                            resetLine(words: false, clock: true, dayOnly: dayOnly)
                         }
-                        resetLine(words: false, clock: true, dayOnly: dayOnly)
                         resetLine(words: false, clock: false)
                     }
                 }
