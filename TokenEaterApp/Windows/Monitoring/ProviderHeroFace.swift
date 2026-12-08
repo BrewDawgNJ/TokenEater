@@ -108,6 +108,7 @@ struct ProviderHeroFace: View {
                 // the countdown ("6d 9h · Mon") still say when it resets.
                 face(ring: .medium, resetWords: false, dayOnly: true)
                 face(ring: .small, resetWords: false, dayOnly: true)
+                face(ring: .tiny, resetWords: false, dayOnly: true)
             }
             // A row of five sections leaves too little for any ring beside a
             // full reset line. The clock time goes next, and the countdown
