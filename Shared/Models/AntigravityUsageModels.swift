@@ -118,9 +118,13 @@ struct AntigravityQuotaBucket: Codable, Equatable {
         return (used * 10).rounded() / 10
     }
 
+    /// Nil for the Unix epoch, which agy sends for a limit nobody has
+    /// started yet ("1970-01-01T00:00:00Z").
     var resetDate: Date? {
-        guard let resetTime else { return nil }
-        return Self.fractional.date(from: resetTime) ?? Self.plain.date(from: resetTime)
+        guard let resetTime,
+              let date = Self.fractional.date(from: resetTime) ?? Self.plain.date(from: resetTime),
+              date.timeIntervalSince1970 > 0 else { return nil }
+        return date
     }
 
     /// The window's length from its name; nil for a name not seen yet, which

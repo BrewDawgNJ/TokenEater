@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import os.log
 
 /// Asks the Antigravity CLI (`agy`, Google) for its quota: `agy usage --json`.
@@ -48,19 +49,40 @@ final class AntigravityCLIClient: AntigravityCLIClientProtocol, @unchecked Senda
 
     static let timeout: TimeInterval = 20
 
-    /// Where agy keeps its login (`~/.gemini/jetski-standalone-oauth-token`;
-    /// Jetski is Antigravity's internal name). Only its existence is ever
-    /// checked, never its content.
+    /// The file older agy installs kept their login in
+    /// (`~/.gemini/jetski-standalone-oauth-token`; Jetski is Antigravity's
+    /// internal name). Only its existence is ever checked. `TokenFileMonitor`
+    /// watches it; a Keychain sign-in shows up at the next poll instead.
     static func authFilePath(home: String = realHomeDirectory) -> String {
         home + "/.gemini/jetski-standalone-oauth-token"
     }
 
-    /// Installed and logged in, judged without launching anything: an
-    /// executable exists and so does Antigravity's login file. What the first-launch
-    /// auto-enable probe uses, like Codex's `auth.json` check.
+    /// Where agy 1.5.26 keeps its login: a generic password, service
+    /// "gemini", account "antigravity".
+    static let keychainService = "gemini"
+    static let keychainAccount = "antigravity"
+
+    /// Whether agy's Keychain login exists. Attributes only: the query never
+    /// asks for the item's data, so it reads no secret and raises no prompt,
+    /// like `SecurityCLIReader.hasCredentialItem()` for Claude.
+    static func hasKeychainLogin() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Installed and signed in, judged without launching anything: an
+    /// executable exists, and so does agy's Keychain login or its older
+    /// login file. What the first-launch auto-enable probe uses.
     static func looksLoggedIn(fileManager: FileManager = .default) -> Bool {
         let installed = defaultCandidates().contains { fileManager.isExecutableFile(atPath: $0) }
-        return installed && fileManager.fileExists(atPath: authFilePath())
+        guard installed else { return false }
+        return fileManager.fileExists(atPath: authFilePath()) || hasKeychainLogin()
     }
 
     private static let logger = Logger(subsystem: "com.tokeneater.app", category: "AntigravityCLIClient")

@@ -154,7 +154,7 @@ struct AntigravityWindowTests {
         #expect(windows.first?.isIdle == false)
     }
 
-    @Test("every bucket of every group becomes a window; a second identical week is not drawn twice")
+    @Test("every bucket becomes a window; of two groups' weeks, the one closer to its limit is drawn")
     func groups() {
         let windows = AntigravityWindowResolver.windows(
             in: AntigravityFixtures.decode(AntigravityFixtures.twoGroupsJSON),
@@ -162,10 +162,46 @@ struct AntigravityWindowTests {
         )
         // Weekly first; the daily and the unknown-length window are `.other`.
         #expect(windows.filter { $0.kind == .weekly }.count == 1)
-        #expect(windows.first { $0.kind == .weekly }?.pct == 25)
+        // "Other Models" has 10% left, Gemini 75%: the busier week wins.
+        #expect(windows.first { $0.kind == .weekly }?.pct == 90)
         #expect(windows.contains { $0.kind == .other && $0.windowDuration == 86_400 && $0.pct == 50 })
         #expect(windows.contains { $0.kind == .other && $0.windowDuration == 0 })
         #expect(Set(windows.map(\.id)).count == windows.count)
+    }
+}
+
+@Suite("Antigravity 1.5.26 answer")
+struct AntigravityFiveHourTests {
+
+    @Test("the live 1.5.26 answer: a 5-hour and a weekly window, the unused group's epoch resets ignored")
+    func live() {
+        let usage = AntigravityFixtures.decode(AntigravityFixtures.fiveHourAndSecondGroupJSON)
+        #expect(usage.groups.map(\.name) == ["Gemini Models", "Claude and GPT models"])
+        let unused = usage.groups[1].buckets
+        #expect(unused.allSatisfy { $0.resetDate == nil })
+        #expect(unused.map(\.window) == ["weekly", "5h"])
+
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T04:11:00Z")!
+        let windows = AntigravityWindowResolver.windows(in: usage, now: now)
+        #expect(windows.map(\.kind) == [.session, .weekly])
+        #expect(windows.first?.windowDuration == 18_000.0)
+        #expect(windows.first?.pct == 2)
+        // Gemini's limits, with their reset times, not the unused group's.
+        #expect(windows.allSatisfy { $0.resetDate != nil })
+    }
+
+    @Test("on equal use the window with a reset time is drawn")
+    func tie() {
+        let reset = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3_600))
+        let usage = AntigravityUsageResponse(groups: [
+            AntigravityQuotaGroup(name: "Unused", buckets: [
+                AntigravityQuotaBucket(window: "5h", remainingFraction: 1, resetTime: "1970-01-01T00:00:00Z"),
+            ]),
+            AntigravityQuotaGroup(name: "Gemini Models", buckets: [
+                AntigravityQuotaBucket(window: "5h", remainingFraction: 1, resetTime: reset),
+            ]),
+        ])
+        #expect(AntigravityWindowResolver.windows(in: usage).first?.resetDate != nil)
     }
 }
 

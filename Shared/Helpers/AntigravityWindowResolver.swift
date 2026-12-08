@@ -4,10 +4,12 @@ import Foundation
 /// snapshots through `RateWindowSnapshot.make`, so an Antigravity window paces,
 /// counts down and colours exactly like a Codex or Muse one.
 ///
-/// Every bucket of every group becomes a window, classified by the length its
-/// `window` name declares ("weekly"), never by its position. Two buckets of the
-/// same kind and length (two model groups, each with its own week) would draw
-/// as one: the first is kept, as the one agy lists first.
+/// Every bucket becomes a window, classified by the length its `window` name
+/// declares ("5h", "weekly"), never by its position. Each model group has its
+/// own limits ("Gemini Models", "Claude and GPT models"), so the same kind of
+/// window can come once per group: the one closest to its limit is drawn, as
+/// the one that stops you first, and on a tie the one with a reset time (an
+/// unused group's limits carry none), then the one agy lists first.
 ///
 /// Pure and shared by the store and the widget.
 enum AntigravityWindowResolver {
@@ -19,7 +21,6 @@ enum AntigravityWindowResolver {
         now: Date = Date()
     ) -> [RateWindowSnapshot] {
         var result: [RateWindowSnapshot] = []
-        var seen = Set<String>()
 
         for bucket in usage.groups.flatMap(\.buckets) {
             let duration = bucket.windowDuration ?? 0
@@ -35,8 +36,11 @@ enum AntigravityWindowResolver {
                 schedule: schedule,
                 now: now
             )
-            guard seen.insert(snapshot.id).inserted else { continue }
-            result.append(snapshot)
+            if let index = result.firstIndex(where: { $0.id == snapshot.id }) {
+                if Self.drawsBefore(snapshot, result[index]) { result[index] = snapshot }
+            } else {
+                result.append(snapshot)
+            }
         }
 
         return result.sorted { lhs, rhs in
@@ -45,5 +49,11 @@ enum AntigravityWindowResolver {
             }
             return lhs.windowDuration < rhs.windowDuration
         }
+    }
+
+    /// Whether `candidate` replaces `current` for the same kind of window.
+    static func drawsBefore(_ candidate: RateWindowSnapshot, _ current: RateWindowSnapshot) -> Bool {
+        if candidate.utilization != current.utilization { return candidate.utilization > current.utilization }
+        return candidate.resetDate != nil && current.resetDate == nil
     }
 }
