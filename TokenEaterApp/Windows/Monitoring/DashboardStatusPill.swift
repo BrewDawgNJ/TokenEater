@@ -58,7 +58,13 @@ struct DashboardPillRow: View {
     /// Under a column header the plan already sits at the header's end, so
     /// the tier pill (id "tier") stays out.
     private var shown: [DashboardPill] {
-        columnHeaded ? pills.filter { $0.id != "tier" } : pills
+        Self.shown(pills, headed: columnHeaded)
+    }
+
+    /// The pills a footer draws. Shared with the page, which leaves a
+    /// footer with none out of the cards it lets the user arrange.
+    static func shown(_ pills: [DashboardPill], headed: Bool) -> [DashboardPill] {
+        headed ? pills.filter { $0.id != "tier" } : pills
     }
 
     var body: some View {

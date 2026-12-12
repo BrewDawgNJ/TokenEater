@@ -18,7 +18,7 @@ struct ProviderModeTests {
         "popoverComposition.antigravity", "menuBarComposition.antigravity", "dashboardComposition.antigravity",
         "activeProviderMode", "codexEnabled", "claudeEnabled",
         "claudeAccounts.v1", "focusedClaudeAccount", "heroWindows",
-        "sectionOrder", "dashboardLayout",
+        "sectionOrder", "dashboardLayout", "dashboardArrangements",
     ]
 
     private func clean() {
@@ -672,6 +672,57 @@ struct ProviderModeTests {
         UserDefaults.standard.set("sideways", forKey: "dashboardLayout")
         let fallback = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
         #expect(fallback.homeLayout == .auto)
+    }
+
+    // MARK: - Arrangements
+
+    @Test("A section's arrangement is its own, per page shape, and survives a relaunch")
+    func arrangementsPersist() {
+        let store = makeStore()
+        defer { clean() }
+        #expect(store.dashboardArrangements.isEmpty)
+        #expect(UserDefaults.standard.object(forKey: "dashboardArrangements") == nil)
+
+        let rows = [["hero"], ["pacing:session", "pacing:weekly"], ["footer"]]
+        store.setDashboardArrangement(rows, for: .codex, solo: false)
+        #expect(store.dashboardArrangement(for: .codex, solo: false) == rows)
+        // The same section alone on its page, and the other sections, are untouched.
+        #expect(store.dashboardArrangement(for: .codex, solo: true) == nil)
+        #expect(store.dashboardArrangement(for: .muse, solo: false) == nil)
+
+        let relaunched = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
+        #expect(relaunched.dashboardArrangement(for: .codex, solo: false) == rows)
+
+        // Back to automatic leaves no key behind.
+        relaunched.setDashboardArrangement(nil, for: .codex, solo: false)
+        #expect(relaunched.dashboardArrangements.isEmpty)
+        #expect(UserDefaults.standard.object(forKey: "dashboardArrangements") == nil)
+    }
+
+    @Test("Reset clears every arrangement; a removed account takes its own with it")
+    func arrangementsResetAndPurge() {
+        let store = makeStore()
+        defer { clean() }
+        store.claudeAccounts = [mainSummary, summary(Self.work, "Work")]
+        store.setDashboardArrangement([["footer"], ["hero"]], for: .claude(Self.work), solo: false)
+        store.setDashboardArrangement([["footer"], ["hero"]], for: .claude(Self.work), solo: true)
+        store.setDashboardArrangement([["hero"], ["footer"]], for: .claude(.main), solo: false)
+
+        store.claudeAccounts.removeAll { $0.id == Self.work }
+        store.purgeAccount(Self.work)
+        #expect(Set(store.dashboardArrangements.keys) == ["all/main"])
+
+        store.resetDashboardArrangements()
+        #expect(store.dashboardArrangements.isEmpty)
+    }
+
+    @Test("A malformed stored arrangement is ignored, not fatal")
+    func arrangementsIgnoreGarbage() {
+        clean()
+        defer { clean() }
+        UserDefaults.standard.set(Data("not json".utf8), forKey: "dashboardArrangements")
+        let store = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
+        #expect(store.dashboardArrangements.isEmpty)
     }
 
 }

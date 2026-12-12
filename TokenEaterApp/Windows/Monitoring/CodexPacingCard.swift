@@ -6,6 +6,9 @@ struct CodexPacingCard: View {
     let pacing: PacingResult
     /// Which window this pace belongs to, already localized and prefixed.
     var windowLabel: String = ""
+    /// The window alone ("Session", "Weekly"), for a card too narrow for the
+    /// label and the delta side by side.
+    var shortLabel: String = ""
     /// Passed rather than derived from `windowLabel`: the label carries a
     /// provider prefix in All mode and a raw duration for an unfamiliar
     /// window, so string-matching it picked the weekly icon for a session
@@ -16,34 +19,39 @@ struct CodexPacingCard: View {
 
     var body: some View {
         let tint = themeStore.current.pacingColor(for: pacing.zone)
+        let icon = isSession ? "clock.fill" : "calendar.badge.clock"
+        let label = windowLabel.isEmpty ? String(localized: "pacing.weekly.label") : windowLabel
+        let delta = "\(pacing.delta >= 0 ? "+" : "")\(Int(pacing.delta))%"
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            HStack(alignment: .top, spacing: DS.Spacing.xs) {
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        // The icon and the label were hardcoded to weekly, so
-                        // a session pace card called itself weekly.
-                        Image(systemName: isSession ? "clock.fill" : "calendar.badge.clock")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(tint)
-                        DashboardCardLabel(
-                            label: windowLabel.isEmpty ? String(localized: "pacing.weekly.label") : windowLabel,
-                            prefix: labelPrefix
-                        )
+            // Side by side while the label and the delta both fit whole; in
+            // a card that shares its row, the short label over the delta.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: DS.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        HStack(spacing: DS.Spacing.xs) {
+                            // The icon and the label were hardcoded to weekly, so
+                            // a session pace card called itself weekly.
+                            Image(systemName: icon)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(tint)
+                            DashboardCardLabel(label: label, prefix: labelPrefix)
+                        }
+                        HStack(spacing: DS.Spacing.xxs) {
+                            Circle().fill(tint).frame(width: 5, height: 5)
+                            Text(zoneLabel)
+                                .font(.system(size: 9, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(tint)
+                        }
                     }
-                    HStack(spacing: DS.Spacing.xxs) {
-                        Circle().fill(tint).frame(width: 5, height: 5)
-                        Text(zoneLabel)
-                            .font(.system(size: 9, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundStyle(tint)
-                    }
+                    Spacer()
+                    Text(delta)
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(tint)
+                        .contentTransition(.numericText(value: pacing.delta))
                 }
-                Spacer()
-                Text("\(pacing.delta >= 0 ? "+" : "")\(Int(pacing.delta))%")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(tint)
-                    .contentTransition(.numericText(value: pacing.delta))
+                PacingCompactHeader(icon: icon, label: shortLabel.isEmpty ? label : shortLabel, delta: delta, tint: tint)
             }
             PacingBar(
                 actual: pacing.actualUsage, expected: pacing.expectedUsage,
@@ -78,6 +86,38 @@ struct CodexPacingCard: View {
         case .warning: String(localized: "pacing.zone.warning")
         case .hot: String(localized: "pacing.zone.hot")
         }
+    }
+}
+
+/// The top of a pacing card too narrow for its label and its delta side by
+/// side: the window's short name, then the delta under it, a size down.
+/// Both pacing cards fall back to it, so two of them abreast read alike.
+struct PacingCompactHeader: View {
+    let icon: String
+    let label: String
+    let delta: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: DS.Spacing.xxs) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(label.uppercased())
+                    .font(DS.Typography.micro)
+                    .tracking(1.2)
+                    .foregroundStyle(DS.Palette.textSecondary)
+                    .lineLimit(1)
+            }
+            Text(delta)
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

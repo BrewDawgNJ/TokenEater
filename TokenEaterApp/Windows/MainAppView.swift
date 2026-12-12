@@ -28,6 +28,9 @@ struct MainAppView: View {
     // data instead of triggering a fresh load.
     @StateObject private var historyStore = HistoryStore()
     @StateObject private var insightsStore = MonitoringInsightsStore()
+    /// The dashboard's arrange mode. Owned here so the page and the embedded
+    /// copy an added account draws through share one drag state.
+    @StateObject private var dashboardArrange = DashboardArrangeController()
 
     var body: some View {
         Group {
@@ -117,6 +120,7 @@ struct MainAppView: View {
                     // Studio keep the main account's.
                     MonitoringView(insightsStore: dashboardInsights)
                         .environmentObject(dashboardStore)
+                        .environmentObject(dashboardArrange)
                 case .history:
                     HistoryView(store: historyStore)
                 case .studio:

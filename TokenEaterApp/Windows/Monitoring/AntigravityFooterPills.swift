@@ -10,7 +10,9 @@ struct AntigravityFooterPills: View {
         DashboardPillRow(pills: pills)
     }
 
-    private var pills: [DashboardPill] {
+    private var pills: [DashboardPill] { Self.pills(of: antigravityStore) }
+
+    static func pills(of antigravityStore: AntigravityUsageStore) -> [DashboardPill] {
         guard let plan = antigravityStore.planLabel else { return [] }
         return [DashboardPill(
             id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),

@@ -73,6 +73,27 @@ struct DashboardEditorView: View {
             // Catch-all so a drop released in the gaps between rows still
             // ends the session instead of leaving a row stuck lifted.
             .onDrop(of: [.text], delegate: ReorderGapDropDelegate(draggingID: $draggingID))
+
+            // A section arranged on the home page no longer follows this
+            // order, which would otherwise look like a list that does
+            // nothing. Say so, next to the way back.
+            if !settingsStore.dashboardArrangements.isEmpty {
+                HStack(alignment: .center, spacing: DS.Spacing.sm) {
+                    Image(systemName: "rectangle.3.group")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DS.Palette.textTertiary)
+                    Text("dashboard.editor.arranged")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: DS.Spacing.sm)
+                    darkButton("dashboard.editor.arranged.reset") {
+                        withAnimation(reduceMotion ? nil : DS.Motion.glide) {
+                            settingsStore.resetDashboardArrangements()
+                        }
+                    }
+                }
+            }
         }
     }
 

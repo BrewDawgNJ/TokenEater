@@ -12,8 +12,10 @@ struct CodexFooterPills: View {
         DashboardPillRow(pills: pills)
     }
 
+    private var pills: [DashboardPill] { Self.pills(of: codexStore) }
+
     /// The pills Codex has to show, in order; empty when it has none.
-    private var pills: [DashboardPill] {
+    static func pills(of codexStore: CodexUsageStore) -> [DashboardPill] {
         var pills: [DashboardPill] = []
         if codexStore.planType != .unknown {
             pills.append(DashboardPill(

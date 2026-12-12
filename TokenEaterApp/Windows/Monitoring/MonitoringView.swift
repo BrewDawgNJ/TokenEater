@@ -19,6 +19,8 @@ struct MonitoringView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    /// The page's arrange mode, shared with the embedded copies.
+    @EnvironmentObject private var arrange: DashboardArrangeController
 
     /// Set when this view draws one added Claude account as a column of the
     /// All dashboard: only that account's notice and Claude blocks, over the
@@ -40,6 +42,7 @@ struct MonitoringView: View {
     @State private var lastUpdateText = ""
     @State private var heroHover = false
     @State private var refreshHovering = false
+    @State private var arrangeHovering = false
     // Hero flip state lives at the parent because `heroTile` is a
     // computed var (not its own struct).
     @State private var heroFlipped: Bool = false
@@ -47,12 +50,17 @@ struct MonitoringView: View {
     @State private var heroFlipping: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glowIntensity) private var glowIntensity
+    /// Whether the page put a header over this embedded copy's section.
+    @Environment(\.dashboardColumnHeaded) private var embeddedHeaded
 
     var body: some View {
         if embeddedAccount != nil {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 ProviderStatusNotice(provider: .claude)
-                blocks(for: .claude, pacingAbreast: embeddedPacingAbreast)
+                if let embeddedAccount {
+                    sectionCards(for: .claude(embeddedAccount), pacingAbreast: embeddedPacingAbreast,
+                                 headed: embeddedHeaded)
+                }
             }
             .onAppear { insightsStore.warmIfStale() }
         } else {
@@ -64,6 +72,9 @@ struct MonitoringView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 header
+                if arrange.isArranging {
+                    arrangeHint
+                }
 
                 // One ordered list of blocks drives all three modes. A
                 // provider mode renders it once; All renders it once per
@@ -74,7 +85,7 @@ struct MonitoringView: View {
                 } else if let column = columns.first {
                     VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         ProviderStatusNotice(provider: column.provider)
-                        blocks(for: column.provider, pacingAbreast: true)
+                        sectionCards(for: column, pacingAbreast: true, headed: false)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.glanceCard)
@@ -86,8 +97,16 @@ struct MonitoringView: View {
             // value drives it, and `glide` has no overshoot because these
             // cards are expensive to rasterise at a new size.
             .animation(reduceMotion ? nil : DS.Motion.glide, value: columns)
+            // What a drag draws over the page, in the space the cards report
+            // their frames in: both sit on the content, inside its padding.
+            .overlay(alignment: .topLeading) {
+                DashboardArrangeOverlay(arrange: arrange, feedback: arrange.feedback)
+            }
+            .coordinateSpace(name: DashboardArrangeController.space)
             .padding(DS.Spacing.md)
         }
+        // Arrange mode belongs to a visit of the page.
+        .onDisappear { arrange.isArranging = false }
         .task {
             refreshLastUpdateText()
             while !Task.isCancelled {
@@ -280,7 +299,12 @@ struct MonitoringView: View {
         // card's label.
         // Three or more abreast always get headers: the columns are too
         // narrow for the name in front of every label.
-        let headed = settingsStore.showsAccountMarkers || !sideBySide || perRow > 2
+        // Arrange mode heads every section too: the header is what a
+        // section is dragged by.
+        let headed = settingsStore.showsAccountMarkers || !sideBySide || perRow > 2 || arrange.isArranging
+        // The section a card is being dragged in draws over its neighbours,
+        // so the card is never cut by the next column.
+        let lifted = arrange.draggingCard?.section
         // Rows sit further apart than cards, so a section reads as a unit
         // and the next header starts a new one.
         return VStack(alignment: .leading, spacing: DS.Spacing.xl) {
@@ -297,6 +321,7 @@ struct MonitoringView: View {
                         Color.clear.frame(height: 0)
                     }
                 }
+                .zIndex(row.contains { $0.storageID == lifted } ? 1 : 0)
             }
         }
         // Two small cards per row at most in a section that shares its row,
@@ -315,6 +340,7 @@ struct MonitoringView: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             if headed {
                 columnHeader(section)
+                    .modifier(sectionHandle(section))
             }
             switch section {
             case .claude(let account) where !account.isMain:
@@ -328,11 +354,40 @@ struct MonitoringView: View {
                 }
             default:
                 ProviderStatusNotice(provider: section.provider)
-                blocks(for: section.provider, pacingAbreast: pacingAbreast)
+                sectionCards(for: section, pacingAbreast: pacingAbreast, headed: headed)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .opacity(arrange.draggingSection == section.storageID ? 0.35 : 1)
+        .background {
+            ArrangeFrameReader(active: arrange.isArranging) {
+                arrange.setSectionFrame($0, section: section.storageID)
+            }
+        }
+        .zIndex(arrange.draggingCard?.section == section.storageID ? 1 : 0)
         .transition(.glanceCard)
+    }
+
+    /// The drag a section's header carries in arrange mode: it moves the
+    /// section among the ones on the page, and writes the same section
+    /// order Studio does.
+    private func sectionHandle(_ section: HomeSection) -> ArrangeSectionHandle {
+        ArrangeSectionHandle(
+            id: section.storageID,
+            arrange: arrange,
+            onChanged: { value in
+                arrange.dragSection(
+                    section.storageID,
+                    order: comparisonColumns.map(\.storageID),
+                    location: value.location,
+                    translation: value.translation
+                )
+            },
+            onEnded: {
+                guard let order = arrange.endSectionDrag() else { return }
+                settingsStore.setSectionOrder(order.compactMap(HomeSection.init(storageID:)))
+            }
+        )
     }
 
     /// What a section is: the account's identity dot and full name over a
@@ -412,6 +467,123 @@ struct MonitoringView: View {
     }
 
 
+    /// A section's cards: Studio's blocks, top to bottom, until the section
+    /// is arranged on the page; from then on, and in arrange mode, each card
+    /// on its own in the rows it was dragged into.
+    @ViewBuilder
+    private func sectionCards(for section: HomeSection, pacingAbreast: Bool, headed: Bool) -> some View {
+        let provider = section.provider
+        // A section that shares the page and the same one alone on it are
+        // two shapes, so two arrangements.
+        let solo = !isComparing
+        let stored = settingsStore.dashboardArrangement(for: section, solo: solo)
+        if arrange.isArranging || stored != nil {
+            let automatic = DashboardArrangement.automaticRows(
+                blocks: settingsStore.dashboardComposition.visibleBlocks
+                    .filter { $0.providers.contains(provider) }
+                    .map { (block: $0, cards: cardIDs(of: $0, for: provider, headed: headed)) },
+                tilesPerRow: MetricsGridLayout.maxPerRow(sideBySide: !pacingAbreast),
+                pacingAbreast: pacingAbreast
+            )
+            let full = DashboardArrangement.fullRows(stored: stored, automatic: automatic)
+            DashboardArrangedRows(
+                section: section.storageID,
+                rows: DashboardArrangement.visibleRows(full, available: Set(automatic.joined())),
+                arrange: arrange,
+                move: { card, target in
+                    settingsStore.setDashboardArrangement(
+                        DashboardArrangement.moving(card, to: target, in: full),
+                        for: section,
+                        solo: solo
+                    )
+                }
+            ) { id in
+                cardView(id, for: provider)
+            }
+        } else {
+            blocks(for: provider, pacingAbreast: pacingAbreast)
+        }
+    }
+
+    /// The cards a block holds for this provider right now, as an
+    /// arrangement names them. The same conditions as `blockContent`: a
+    /// card that would not draw is not listed.
+    private func cardIDs(of block: DashboardBlock, for provider: MetricProvider, headed: Bool) -> [String] {
+        switch (block, provider) {
+        case (.hero, _):
+            return [DashboardCard.hero]
+        case (.windows, .claude):
+            return claudeGridTiles.map { DashboardCard.tile($0.id) }
+        case (.windows, _):
+            guard let store = windowStores.store(for: provider) else { return [] }
+            return gridWindows(of: store).map { DashboardCard.tile(windowCardID($0, in: store)) }
+        case (.pacing, .claude):
+            return claudePaces.map { DashboardCard.pacing($0.id) }
+        case (.pacing, _):
+            guard let store = windowStores.store(for: provider) else { return [] }
+            return pacingWindows(of: store).map { DashboardCard.pacing(windowCardID($0, in: store)) }
+        case (.extraCredits, .claude):
+            return usageStore.extraUsage?.isEnabled == true ? [DashboardCard.extraCredits] : []
+        case (.extraCredits, _):
+            return []
+        case (.footer, _):
+            // A footer with no pill to show is nothing to drag: under a
+            // header its tier pill is the header's.
+            return footerHasPills(for: provider, headed: headed) ? [DashboardCard.footer] : []
+        }
+    }
+
+    private func footerHasPills(for provider: MetricProvider, headed: Bool) -> Bool {
+        let pills: [DashboardPill]
+        switch provider {
+        case .claude: pills = claudePills
+        case .codex: pills = CodexFooterPills.pills(of: codexStore)
+        case .muse: pills = MuseFooterPills.pills(of: museStore)
+        case .antigravity: pills = AntigravityFooterPills.pills(of: antigravityStore)
+        }
+        return !DashboardPillRow.shown(pills, headed: headed).isEmpty
+    }
+
+    /// One card of an arranged section.
+    @ViewBuilder
+    private func cardView(_ id: String, for provider: MetricProvider) -> some View {
+        switch DashboardCard.kind(of: id) {
+        case .hero:
+            blockContent(.hero, for: provider, pacingAbreast: true)
+        case .tile(let tile):
+            if provider == .claude {
+                if let descriptor = claudeGridCards.first(where: { $0.id == tile }) {
+                    metricTile(descriptor)
+                }
+            } else if let store = windowStores.store(for: provider),
+                      let window = gridWindows(of: store).first(where: { windowCardID($0, in: store) == tile }) {
+                metricTile(windowTile(window, for: provider))
+            }
+        case .pacing(let pace):
+            if provider == .claude {
+                if let card = claudePaces.first(where: { $0.id == pace }) {
+                    claudePaceCard(card)
+                }
+            } else if let store = windowStores.store(for: provider),
+                      let window = pacingWindows(of: store).first(where: { windowCardID($0, in: store) == pace }) {
+                windowPaceCard(window, for: provider)
+            }
+        case .extraCredits:
+            blockContent(.extraCredits, for: provider, pacingAbreast: true)
+        case .footer:
+            blockContent(.footer, for: provider, pacingAbreast: true)
+        case .none:
+            EmptyView()
+        }
+    }
+
+    /// The name an arrangement gives a window provider's window: its kind
+    /// ("session", "weekly"), which holds when a backend nudges the
+    /// duration, unless two windows share it.
+    private func windowCardID(_ window: RateWindowSnapshot, in store: any WindowedUsageStore) -> String {
+        store.windows.filter { $0.kind == window.kind }.count == 1 ? window.kind.rawValue : window.id
+    }
+
     /// Renders one provider's blocks, in the order Studio put them.
     @ViewBuilder
     private func blocks(for provider: MetricProvider, pacingAbreast: Bool) -> some View {
@@ -457,39 +629,18 @@ struct MonitoringView: View {
             // On a plan with only the week and no per-model limit that leaves
             // nothing, and an empty grid would only add a gap.
             if !claudeGridTiles.isEmpty {
-                grid(of: claudeGridTiles
-                    .map { tile in
-                        var copy = labelled(tile, for: .claude)
-                        copy.lastNumbersDate = usageStore.lastNumbersDate
-                        copy.hasNumbers = !usageStore.hasNoNumbers
-                        return copy
-                    })
+                grid(of: claudeGridCards)
             }
         case (.windows, .codex), (.windows, .muse), (.windows, .antigravity):
             // Same rule as Claude's: a plan whose only window is the one the
             // hero shows leaves the grid empty, and an empty grid still takes
             // a slot in the section's stack, doubling the gap under the hero.
             if let store = windowStores.store(for: provider), !gridWindows(of: store).isEmpty {
-                grid(of: gridWindows(of: store)
-                    .map { window in
-                        labelled(TileDescriptor(
-                            id: provider.rawValue + "-" + window.id,
-                            label: window.kind.heroLabel(for: window.windowDuration),
-                            icon: window.kind == .session ? "timer" : "calendar",
-                            pct: window.pct,
-                            resetText: window.relativeReset,
-                            resetDate: window.resetDate,
-                            windowDuration: window.windowDuration
-                        ), for: provider)
-                    })
+                grid(of: gridWindows(of: store).map { windowTile($0, for: provider) })
             }
 
         case (.pacing, .claude):
-            // A pace measures frozen numbers against a clock that kept
-            // running: meaningless once the login stopped answering.
-            if usageStore.lastNumbersDate == nil, !usageStore.hasNoNumbers {
-                claudePacing(abreast: pacingAbreast)
-            }
+            claudePacing(abreast: pacingAbreast)
         case (.pacing, .codex), (.pacing, .muse), (.pacing, .antigravity):
             if let store = windowStores.store(for: provider) {
                 windowPacing(store, abreast: pacingAbreast)
@@ -519,37 +670,63 @@ struct MonitoringView: View {
     /// abreast where there was room for it.
     @ViewBuilder
     private func claudePacing(abreast: Bool) -> some View {
-        // No session card on a plan without the window (it has no pace).
-        let cards = [
-            (usageStore.hasSessionWindow ? usageStore.fiveHourPacing : nil).map {
-                (pacing: $0, label: String(localized: "pacing.session.label"),
-                 icon: "clock.fill", workweek: false, cooldown: false)
-            },
-            usageStore.pacingResult.map {
-                (pacing: $0, label: String(localized: "pacing.weekly.label"),
-                 icon: "calendar.badge.clock", workweek: true, cooldown: true)
-            },
-        ].compactMap { $0 }
-        let prefix = labelPrefix(for: .claude)
-
+        let cards = claudePaces
         if cards.isEmpty {
             EmptyView()
         } else if abreast {
             HStack(spacing: DS.Spacing.sm) {
-                ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                    pacingCard(pacing: card.pacing, label: card.label, prefix: prefix, icon: card.icon,
-                               showWorkweekBadge: card.workweek, showCooldown: card.cooldown)
+                ForEach(cards) { card in
+                    claudePaceCard(card)
                         .frame(maxWidth: .infinity)
                 }
             }
         } else {
             VStack(spacing: DS.Spacing.sm) {
-                ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                    pacingCard(pacing: card.pacing, label: card.label, prefix: prefix, icon: card.icon,
-                               showWorkweekBadge: card.workweek, showCooldown: card.cooldown)
+                ForEach(cards) { card in
+                    claudePaceCard(card)
                 }
             }
         }
+    }
+
+    /// One of Claude's pacing cards, as the block and an arrangement both
+    /// draw it.
+    private struct ClaudePace: Identifiable {
+        let id: String
+        let pacing: PacingResult
+        let label: String
+        let shortLabel: String
+        let icon: String
+        let workweek: Bool
+        let cooldown: Bool
+    }
+
+    /// Claude's pacing cards, shortest window first. None while the numbers
+    /// are frozen: a pace measures them against a clock that kept running,
+    /// meaningless once the login stopped answering. No session card on a
+    /// plan without the window (it has no pace).
+    private var claudePaces: [ClaudePace] {
+        guard usageStore.lastNumbersDate == nil, !usageStore.hasNoNumbers else { return [] }
+        return [
+            (usageStore.hasSessionWindow ? usageStore.fiveHourPacing : nil).map {
+                ClaudePace(id: "session", pacing: $0,
+                           label: String(localized: "pacing.session.label"),
+                           shortLabel: String(localized: "pacing.session.label.short"),
+                           icon: "clock.fill", workweek: false, cooldown: false)
+            },
+            usageStore.pacingResult.map {
+                ClaudePace(id: "weekly", pacing: $0,
+                           label: String(localized: "pacing.weekly.label"),
+                           shortLabel: String(localized: "pacing.weekly.label.short"),
+                           icon: "calendar.badge.clock", workweek: true, cooldown: true)
+            },
+        ].compactMap { $0 }
+    }
+
+    private func claudePaceCard(_ pace: ClaudePace) -> some View {
+        pacingCard(pacing: pace.pacing, label: pace.label, shortLabel: pace.shortLabel,
+                   prefix: labelPrefix(for: .claude), icon: pace.icon,
+                   showWorkweekBadge: pace.workweek, showCooldown: pace.cooldown)
     }
 
     /// A window-based provider's glance card, with its window picker.
@@ -564,32 +741,40 @@ struct MonitoringView: View {
     @ViewBuilder
     private func windowPacing(_ store: any WindowedUsageStore, abreast: Bool) -> some View {
         let provider = store.provider
-        let windows = store.windows
-            .sorted { $0.windowDuration < $1.windowDuration }
-            .filter { $0.pacing != nil }
+        let windows = pacingWindows(of: store)
         if abreast {
             HStack(spacing: DS.Spacing.sm) {
                 ForEach(windows) { window in
-                    CodexPacingCard(
-                        pacing: window.pacing!,
-                        windowLabel: codexPacingLabel(window),
-                        isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: provider)
-                    )
-                    .frame(maxWidth: .infinity)
+                    windowPaceCard(window, for: provider)
+                        .frame(maxWidth: .infinity)
                 }
             }
         } else {
             VStack(spacing: DS.Spacing.sm) {
                 ForEach(windows) { window in
-                    CodexPacingCard(
-                        pacing: window.pacing!,
-                        windowLabel: codexPacingLabel(window),
-                        isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: provider)
-                    )
+                    windowPaceCard(window, for: provider)
                 }
             }
+        }
+    }
+
+    /// A window provider's windows that have a pace, shortest first.
+    private func pacingWindows(of store: any WindowedUsageStore) -> [RateWindowSnapshot] {
+        store.windows
+            .sorted { $0.windowDuration < $1.windowDuration }
+            .filter { $0.pacing != nil }
+    }
+
+    @ViewBuilder
+    private func windowPaceCard(_ window: RateWindowSnapshot, for provider: MetricProvider) -> some View {
+        if let pacing = window.pacing {
+            CodexPacingCard(
+                pacing: pacing,
+                windowLabel: codexPacingLabel(window),
+                shortLabel: window.kind.heroLabel(for: window.windowDuration),
+                isSession: window.kind == .session,
+                labelPrefix: labelPrefix(for: provider)
+            )
         }
     }
 
@@ -617,6 +802,30 @@ struct MonitoringView: View {
     /// hero was pinned to Weekly, which a Claude-only user can do as well.
     private var claudeGridTiles: [TileDescriptor] {
         secondaryTiles.filter { $0.id != claudeHeroTileID }
+    }
+
+    /// Claude's small cards as they are drawn: named for their column, and
+    /// greyed while the login no longer answers.
+    private var claudeGridCards: [TileDescriptor] {
+        claudeGridTiles.map { tile in
+            var copy = labelled(tile, for: .claude)
+            copy.lastNumbersDate = usageStore.lastNumbersDate
+            copy.hasNumbers = !usageStore.hasNoNumbers
+            return copy
+        }
+    }
+
+    /// A window-based provider's small card.
+    private func windowTile(_ window: RateWindowSnapshot, for provider: MetricProvider) -> TileDescriptor {
+        labelled(TileDescriptor(
+            id: provider.rawValue + "-" + window.id,
+            label: window.kind.heroLabel(for: window.windowDuration),
+            icon: window.kind == .session ? "timer" : "calendar",
+            pct: window.pct,
+            resetText: window.relativeReset,
+            resetDate: window.resetDate,
+            windowDuration: window.windowDuration
+        ), for: provider)
     }
 
     /// A window-based provider's small cards: every window but the hero's.
@@ -694,6 +903,7 @@ struct MonitoringView: View {
             // refresh at all. It refreshes whatever is visible, which in a
             // provider mode is that one provider.
             if !visibleProviders.isEmpty {
+                arrangeControls
                 Button {
                     // Every column on the page: each Claude account's own
                     // store, and Codex. In Claude mode the page's store is
@@ -744,6 +954,90 @@ struct MonitoringView: View {
             }
         }
         .padding(.horizontal, DS.Spacing.xs)
+    }
+
+    // MARK: - Arrange mode
+
+    /// The page's way into arrange mode, and out of it: a round button like
+    /// the refresh next to it, which becomes Done (and Reset, once anything
+    /// was moved) while the mode is on. Escape leaves it too.
+    @ViewBuilder
+    private var arrangeControls: some View {
+        if arrange.isArranging {
+            if !settingsStore.dashboardArrangements.isEmpty {
+                Button {
+                    withAnimation(reduceMotion ? nil : DS.Motion.glide) {
+                        settingsStore.resetDashboardArrangements()
+                    }
+                } label: {
+                    arrangeLabel(String(localized: "dashboard.arrange.reset"), filled: false)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "dashboard.arrange.reset.help"))
+            }
+            Button {
+                withAnimation(reduceMotion ? nil : DS.Motion.glide) { arrange.isArranging = false }
+            } label: {
+                arrangeLabel(String(localized: "dashboard.arrange.done"), filled: true)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+        } else {
+            Button {
+                withAnimation(reduceMotion ? nil : DS.Motion.glide) { arrange.isArranging = true }
+            } label: {
+                Image(systemName: "rectangle.3.group")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(arrangeHovering ? DS.Palette.accentHistory : DS.Palette.textSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        Circle()
+                            .fill(arrangeHovering ? DS.Palette.accentHistory.opacity(0.18) : DS.Palette.glassFill)
+                            .overlay(
+                                Circle().stroke(
+                                    arrangeHovering ? DS.Palette.accentHistory.opacity(0.55) : DS.Palette.glassBorder,
+                                    lineWidth: 1
+                                )
+                            )
+                    )
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "dashboard.arrange.help"))
+            .accessibilityLabel(String(localized: "dashboard.arrange"))
+            .onHover { hovering in
+                withAnimation(DS.Motion.springSnap) { arrangeHovering = hovering }
+            }
+        }
+    }
+
+    private func arrangeLabel(_ title: String, filled: Bool) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(filled ? DS.Palette.accentHistory : DS.Palette.textSecondary)
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .background(
+                Capsule()
+                    .fill(filled ? DS.Palette.accentHistory.opacity(0.16) : DS.Palette.glassFill)
+                    .overlay(
+                        Capsule().stroke(
+                            filled ? DS.Palette.accentHistory.opacity(0.55) : DS.Palette.glassBorder,
+                            lineWidth: 1
+                        )
+                    )
+            )
+            .contentShape(Capsule())
+    }
+
+    /// What a drag does, said once under the header while the mode is on.
+    private var arrangeHint: some View {
+        Text(isComparing
+             ? String(localized: "dashboard.arrange.hint")
+             : String(localized: "dashboard.arrange.hint.solo"))
+            .font(.system(size: 11))
+            .foregroundStyle(DS.Palette.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, DS.Spacing.xs)
     }
 
     /// Compact Claude service-status pill, shown inline in the header only when
@@ -1185,7 +1479,7 @@ struct MonitoringView: View {
 
     // MARK: - Pacing row
 
-    private func pacingCard(pacing: PacingResult, label: String, prefix: String?, icon: String, showWorkweekBadge: Bool = false, showCooldown: Bool = false) -> some View {
+    private func pacingCard(pacing: PacingResult, label: String, shortLabel: String, prefix: String?, icon: String, showWorkweekBadge: Bool = false, showCooldown: Bool = false) -> some View {
         let tint = themeStore.current.pacingColor(for: pacing.zone)
         let sign = pacing.delta >= 0 ? "+" : ""
         // "back to 0% in 3d 14h" when ahead of pace (#245). Takes the caption
@@ -1207,36 +1501,42 @@ struct MonitoringView: View {
             ? pacing.resetDate.map { schedule.nowFraction(resetDate: $0) }
             : nil
         return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            HStack(alignment: .top, spacing: DS.Spacing.xs) {
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Image(systemName: icon)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(tint)
-                        DashboardCardLabel(label: label, prefix: prefix)
-                        if showWorkweekBadge {
-                            WorkweekBadge(schedule: settingsStore.pacingSchedule, tint: DS.Palette.textTertiary)
+            // The label and the delta side by side while both fit whole; in
+            // a card too narrow for that (one that shares its row), the
+            // short label over the delta.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: DS.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        HStack(spacing: DS.Spacing.xs) {
+                            Image(systemName: icon)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(tint)
+                            DashboardCardLabel(label: label, prefix: prefix)
+                            if showWorkweekBadge {
+                                WorkweekBadge(schedule: settingsStore.pacingSchedule, tint: DS.Palette.textTertiary)
+                            }
+                        }
+                        HStack(spacing: DS.Spacing.xxs) {
+                            Circle()
+                                .fill(tint)
+                                .frame(width: 5, height: 5)
+                                .dsGlow(tint, radius: 3, opacity: 1.0)
+                            Text(zoneLabel(pacing.zone))
+                                .font(.system(size: 9, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(tint)
                         }
                     }
-                    HStack(spacing: DS.Spacing.xxs) {
-                        Circle()
-                            .fill(tint)
-                            .frame(width: 5, height: 5)
-                            .dsGlow(tint, radius: 3, opacity: 1.0)
-                        Text(zoneLabel(pacing.zone))
-                            .font(.system(size: 9, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundStyle(tint)
-                    }
+                    Spacer()
+                    Text("\(sign)\(Int(pacing.delta))%")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(tint)
+                        .dsGlow(tint, radius: 5, opacity: 0.45)
+                        .contentTransition(.numericText(value: pacing.delta))
+                        .animation(DS.Motion.springLiquid, value: pacing.delta)
                 }
-                Spacer()
-                Text("\(sign)\(Int(pacing.delta))%")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(tint)
-                    .dsGlow(tint, radius: 5, opacity: 0.45)
-                    .contentTransition(.numericText(value: pacing.delta))
-                    .animation(DS.Motion.springLiquid, value: pacing.delta)
+                PacingCompactHeader(icon: icon, label: shortLabel, delta: "\(sign)\(Int(pacing.delta))%", tint: tint)
             }
 
             pacingTrack(actual: pacing.actualUsage, expected: pacing.expectedUsage, tint: tint, offDayRanges: offRanges, nowInOffDay: nowInOffDay, markerFraction: markerFraction)

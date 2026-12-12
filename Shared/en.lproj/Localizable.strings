@@ -1163,6 +1163,15 @@
 "dashboard.order.label" = "Section order";
 "dashboard.order.up" = "Move up";
 "dashboard.order.down" = "Move down";
+"dashboard.arrange" = "Arrange";
+"dashboard.arrange.help" = "Arrange this page: drag its cards and columns";
+"dashboard.arrange.done" = "Done";
+"dashboard.arrange.reset" = "Reset";
+"dashboard.arrange.reset.help" = "Put every card back where Studio's block order puts it";
+"dashboard.arrange.hint" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own. Drag a column by its name.";
+"dashboard.arrange.hint.solo" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own.";
+"dashboard.editor.arranged" = "Cards you dragged on the home page keep the place you gave them, whatever the order here.";
+"dashboard.editor.arranged.reset" = "Reset the home page";
 
 /* Claude accounts: adding one */
 "accounts.add.link" = "Track another Claude account…";
