@@ -45,6 +45,9 @@ struct ProviderHeroFace: View {
     /// from the window, not from the date, so the card keeps its shape all
     /// week.
     var namesResetDay: Bool = false
+    /// The window is at its limit: a small warning triangle follows the
+    /// label.
+    var limitReached: Bool = false
     @Environment(\.glowIntensity) private var glowIntensity
     /// A header above the column names it already: the label keeps the
     /// window alone, and the provider's mark beside it.
@@ -145,6 +148,9 @@ struct ProviderHeroFace: View {
                         .tracking(1.5)
                         .foregroundStyle(DS.Palette.textSecondary)
                         .lineLimit(1)
+                    if limitReached {
+                        DashboardLimitMark(size: 11)
+                    }
                 }
 
                 // Never truncated: this number is what the card is for. The

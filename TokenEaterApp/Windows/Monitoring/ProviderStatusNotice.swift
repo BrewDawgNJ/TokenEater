@@ -9,10 +9,14 @@ import SwiftUI
 /// it, and it renders above the blocks in every mode.
 ///
 /// Symmetric across providers because the two stores expose the same
-/// `AppErrorState`. The two Codex-only rows below it are genuinely
-/// Codex-only: OpenAI reports its windows dynamically, so "connected but no
-/// window" and "limit reached" are states Claude's fixed 5h/7d pair cannot
-/// be in.
+/// `AppErrorState`. The row below it is for the window providers only:
+/// they report their windows dynamically, so "connected but no window" is a
+/// state Claude's fixed 5h/7d pair cannot be in.
+///
+/// A limit reached is not said here: the card of the window that hit it
+/// wears a `DashboardLimitMark`, so the column keeps its height and the
+/// mark sits on the number it is about. Only a provider that reports a
+/// limit with no window to draw still says it in words.
 struct ProviderStatusNotice: View {
     let provider: MetricProvider
 
@@ -122,8 +126,10 @@ struct ProviderStatusNotice: View {
         }
     }
 
+    /// Only when no card can carry the mark.
     private var showsLimitReached: Bool {
-        windowStores.store(for: provider)?.limitReached ?? false
+        guard let store = windowStores.store(for: provider) else { return false }
+        return store.limitReached && store.windows.isEmpty
     }
 
     private var showsNoWindows: Bool {
@@ -141,5 +147,19 @@ struct ProviderStatusNotice: View {
         case .antigravity: return antigravityStore.connectionStatus
         case .claude, .codex: return String(localized: "codex.test.noWindows")
         }
+    }
+}
+
+/// The mark a card wears when its window is at its limit: a small warning
+/// triangle after the card's label, which says "Limit reached" on hover.
+struct DashboardLimitMark: View {
+    var size: CGFloat = 10
+
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(DS.Palette.semanticError)
+            .help(String(localized: "codex.limitReached"))
+            .accessibilityLabel(Text("codex.limitReached"))
     }
 }

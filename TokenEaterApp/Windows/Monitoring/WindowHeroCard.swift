@@ -86,7 +86,12 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
             zone: window?.pacing?.zone,
             resetText: isResetPending ? (window?.relativeReset ?? "") : "",
             resetDate: isResetPending ? window?.resetDate : nil,
-            name: settingsStore.providerIdentities.customName(store.provider)
+            name: settingsStore.providerIdentities.customName(store.provider),
+            limitReached: window.map { hero in
+                RateWindowSnapshot.limitMarked(
+                    windows: store.windows, hero: hero, limitReached: store.limitReached
+                ).contains(hero.id)
+            } ?? false
         )
         .padding(DS.Spacing.lg)
         .frame(height: 200)

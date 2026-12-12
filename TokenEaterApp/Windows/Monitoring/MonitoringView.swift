@@ -811,20 +811,33 @@ struct MonitoringView: View {
             var copy = labelled(tile, for: .claude)
             copy.lastNumbersDate = usageStore.lastNumbersDate
             copy.hasNumbers = !usageStore.hasNoNumbers
+            // Frozen numbers make no claim about now.
+            copy.limitReached = tile.pct >= 100
+                && usageStore.lastNumbersDate == nil && !usageStore.hasNoNumbers
             return copy
         }
     }
 
     /// A window-based provider's small card.
     private func windowTile(_ window: RateWindowSnapshot, for provider: MetricProvider) -> TileDescriptor {
-        labelled(TileDescriptor(
+        let marked: Set<String> = windowStores.store(for: provider).map { store in
+            RateWindowSnapshot.limitMarked(
+                windows: store.windows,
+                hero: WindowHeroCard<CodexUsageStore>.heroWindow(
+                    of: store, pinned: settingsStore.heroWindow(for: provider)
+                ),
+                limitReached: store.limitReached
+            )
+        } ?? []
+        return labelled(TileDescriptor(
             id: provider.rawValue + "-" + window.id,
             label: window.kind.heroLabel(for: window.windowDuration),
             icon: window.kind == .session ? "timer" : "calendar",
             pct: window.pct,
             resetText: window.relativeReset,
             resetDate: window.resetDate,
-            windowDuration: window.windowDuration
+            windowDuration: window.windowDuration,
+            limitReached: marked.contains(window.id)
         ), for: provider)
     }
 
@@ -1198,7 +1211,8 @@ struct MonitoringView: View {
             name: accountName,
             lastNumbersDate: lastNumbers,
             hasNumbers: hasNumbers,
-            namesResetDay: !usageStore.hasSessionWindow
+            namesResetDay: !usageStore.hasSessionWindow,
+            limitReached: hasNumbers && lastNumbers == nil && pct >= 100
         )
     }
 
@@ -1403,7 +1417,8 @@ struct MonitoringView: View {
                 : nil,
             insightsLoaded: insightsStore.hasLoaded,
             lastNumbersDate: tile.lastNumbersDate,
-            hasNumbers: tile.hasNumbers
+            hasNumbers: tile.hasNumbers,
+            limitReached: tile.limitReached
         )
     }
 
