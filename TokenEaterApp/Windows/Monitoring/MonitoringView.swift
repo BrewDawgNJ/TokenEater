@@ -486,9 +486,13 @@ struct MonitoringView: View {
                 pacingAbreast: pacingAbreast
             )
             let full = DashboardArrangement.fullRows(stored: stored, automatic: automatic)
+            let rows = DashboardArrangement.visibleRows(full, available: Set(automatic.joined()))
+            // The top row is drawn large and the rest small, whichever card
+            // sits where.
+            let glance = DashboardArrangement.glanceCards(in: rows)
             DashboardArrangedRows(
                 section: section.storageID,
-                rows: DashboardArrangement.visibleRows(full, available: Set(automatic.joined())),
+                rows: rows,
                 arrange: arrange,
                 move: { card, target in
                     settingsStore.setDashboardArrangement(
@@ -498,7 +502,7 @@ struct MonitoringView: View {
                     )
                 }
             ) { id in
-                cardView(id, for: provider)
+                cardView(id, for: provider, glance: glance.contains(id))
             }
         } else {
             blocks(for: provider, pacingAbreast: pacingAbreast)
@@ -544,29 +548,70 @@ struct MonitoringView: View {
         return !DashboardPillRow.shown(pills, headed: headed).isEmpty
     }
 
-    /// One card of an arranged section.
+    /// One card of an arranged section, in the format its row asks for:
+    /// `glance` in the top row (the number at full size beside a ring, on
+    /// the tall card), the small format anywhere else. So the glance card
+    /// moved down draws as a small card of its window, and a small card or
+    /// a pacing card moved to the top draws like a glance card.
     @ViewBuilder
-    private func cardView(_ id: String, for provider: MetricProvider) -> some View {
+    private func cardView(_ id: String, for provider: MetricProvider, glance: Bool) -> some View {
         switch DashboardCard.kind(of: id) {
         case .hero:
-            blockContent(.hero, for: provider, pacingAbreast: true)
+            if glance {
+                blockContent(.hero, for: provider, pacingAbreast: true)
+            } else {
+                heroAsSmallCard(for: provider)
+            }
         case .tile(let tile):
             if provider == .claude {
                 if let descriptor = claudeGridCards.first(where: { $0.id == tile }) {
-                    metricTile(descriptor)
+                    if glance {
+                        GlanceTileCard(
+                            tile: descriptor,
+                            provider: .claude,
+                            zone: tile == "weekly" ? usageStore.pacingResult?.zone : nil,
+                            name: accountName
+                        )
+                    } else {
+                        metricTile(descriptor)
+                    }
                 }
             } else if let store = windowStores.store(for: provider),
                       let window = gridWindows(of: store).first(where: { windowCardID($0, in: store) == tile }) {
-                metricTile(windowTile(window, for: provider))
+                if glance {
+                    windowGlance(window, for: provider)
+                } else {
+                    metricTile(windowTile(window, for: provider))
+                }
             }
         case .pacing(let pace):
             if provider == .claude {
                 if let card = claudePaces.first(where: { $0.id == pace }) {
-                    claudePaceCard(card)
+                    if glance {
+                        GlancePacingCard(
+                            provider: .claude,
+                            pacing: card.pacing,
+                            label: card.label,
+                            caption: card.cooldown ? cooldownCaption(for: card.pacing) : nil,
+                            name: accountName
+                        )
+                    } else {
+                        claudePaceCard(card)
+                    }
                 }
             } else if let store = windowStores.store(for: provider),
-                      let window = pacingWindows(of: store).first(where: { windowCardID($0, in: store) == pace }) {
-                windowPaceCard(window, for: provider)
+                      let window = pacingWindows(of: store).first(where: { windowCardID($0, in: store) == pace }),
+                      let pacing = window.pacing {
+                if glance {
+                    GlancePacingCard(
+                        provider: provider,
+                        pacing: pacing,
+                        label: codexPacingLabel(window),
+                        name: settingsStore.providerIdentities.customName(provider)
+                    )
+                } else {
+                    windowPaceCard(window, for: provider)
+                }
             }
         case .extraCredits:
             blockContent(.extraCredits, for: provider, pacingAbreast: true)
@@ -574,6 +619,51 @@ struct MonitoringView: View {
             blockContent(.footer, for: provider, pacingAbreast: true)
         case .none:
             EmptyView()
+        }
+    }
+
+    /// The glance card's window as a small card, for a glance card an
+    /// arrangement moved out of the top row. A glance card with no window
+    /// to shrink (Muse's activity card) stays as it is.
+    @ViewBuilder
+    private func heroAsSmallCard(for provider: MetricProvider) -> some View {
+        if provider == .claude {
+            metricTile(claudeCard(claudeHeroDescriptor))
+        } else if let store = windowStores.store(for: provider),
+                  let hero = WindowHeroCard<CodexUsageStore>.heroWindow(
+                      of: store, pinned: settingsStore.heroWindow(for: provider)
+                  ) {
+            metricTile(windowTile(hero, for: provider))
+        } else {
+            blockContent(.hero, for: provider, pacingAbreast: true)
+        }
+    }
+
+    /// The window Claude's glance card shows, as a small card describes
+    /// one. The 5-hour window has no small card of its own otherwise.
+    private var claudeHeroDescriptor: TileDescriptor {
+        if claudeHeroWindow == .weekly, let weekly = secondaryTiles.first(where: { $0.id == "weekly" }) {
+            return weekly
+        }
+        return TileDescriptor(
+            id: "session",
+            label: String(localized: "dashboard.hero.window.session"),
+            icon: "timer",
+            pct: usageStore.fiveHourPct,
+            resetText: usageStore.fiveHourReset.isEmpty ? nil : usageStore.fiveHourReset,
+            resetDate: usageStore.lastUsage?.fiveHour?.resetsAtDate,
+            windowDuration: ClaudeHeroWindow.session.duration
+        )
+    }
+
+    /// A window provider's window in the glance format.
+    @ViewBuilder
+    private func windowGlance(_ window: RateWindowSnapshot, for provider: MetricProvider) -> some View {
+        switch provider {
+        case .codex: WindowHeroCard(store: codexStore, showing: window.id)
+        case .muse: WindowHeroCard(store: museStore, showing: window.id)
+        case .antigravity: WindowHeroCard(store: antigravityStore, showing: window.id)
+        case .claude: EmptyView()
         }
     }
 
@@ -807,15 +897,18 @@ struct MonitoringView: View {
     /// Claude's small cards as they are drawn: named for their column, and
     /// greyed while the login no longer answers.
     private var claudeGridCards: [TileDescriptor] {
-        claudeGridTiles.map { tile in
-            var copy = labelled(tile, for: .claude)
-            copy.lastNumbersDate = usageStore.lastNumbersDate
-            copy.hasNumbers = !usageStore.hasNoNumbers
-            // Frozen numbers make no claim about now.
-            copy.limitReached = tile.pct >= 100
-                && usageStore.lastNumbersDate == nil && !usageStore.hasNoNumbers
-            return copy
-        }
+        claudeGridTiles.map(claudeCard)
+    }
+
+    /// One of Claude's small cards as it is drawn.
+    private func claudeCard(_ tile: TileDescriptor) -> TileDescriptor {
+        var copy = labelled(tile, for: .claude)
+        copy.lastNumbersDate = usageStore.lastNumbersDate
+        copy.hasNumbers = !usageStore.hasNoNumbers
+        // Frozen numbers make no claim about now.
+        copy.limitReached = tile.pct >= 100
+            && usageStore.lastNumbersDate == nil && !usageStore.hasNoNumbers
+        return copy
     }
 
     /// A window-based provider's small card.
@@ -1500,11 +1593,7 @@ struct MonitoringView: View {
         // "back to 0% in 3d 14h" when ahead of pace (#245). Takes the caption
         // line in place of the flavor message: when you're over, the ETA to
         // catch back down is the more useful signal. nil when at/under pace.
-        let cooldownText: String? = {
-            guard showCooldown, let cooling = pacing.coolingDate else { return nil }
-            let relative = ResetCountdownFormatter.weekly(from: cooling).relative
-            return relative.isEmpty ? nil : String(format: String(localized: "pacing.cooldown"), relative)
-        }()
+        let cooldownText: String? = showCooldown ? cooldownCaption(for: pacing) : nil
         let schedule = settingsStore.pacingSchedule
         let offRanges: [ClosedRange<Double>] = (showWorkweekBadge && schedule.isActive)
             ? (pacing.resetDate.map { schedule.offDayRanges(resetDate: $0) } ?? [])
@@ -1589,6 +1678,13 @@ struct MonitoringView: View {
                 .stroke(tint.opacity(0.2), lineWidth: 1)
         )
         .dsShadow(DS.Shadow.subtle)
+    }
+
+    /// "back to 0% in 3d 14h" while ahead of pace, nil at or under it.
+    private func cooldownCaption(for pacing: PacingResult) -> String? {
+        guard let cooling = pacing.coolingDate else { return nil }
+        let relative = ResetCountdownFormatter.weekly(from: cooling).relative
+        return relative.isEmpty ? nil : String(format: String(localized: "pacing.cooldown"), relative)
     }
 
     private func pacingTrack(actual: Double, expected: Double, tint: Color, offDayRanges: [ClosedRange<Double>] = [], nowInOffDay: Bool = false, markerFraction: Double? = nil) -> some View {

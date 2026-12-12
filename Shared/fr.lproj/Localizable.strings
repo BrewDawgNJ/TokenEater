@@ -1163,13 +1163,16 @@
 "dashboard.order.label" = "Ordre des sections";
 "dashboard.order.up" = "Monter";
 "dashboard.order.down" = "Descendre";
+"dashboard.limit.tooltip" = "Quota %@ épuisé : limite atteinte.";
+"dashboard.limit.tooltip.resets" = "Quota %1$@ épuisé : limite atteinte. Réinitialisation dans %2$@.";
+"dashboard.limit.tooltip.resets.at" = "Quota %1$@ épuisé : limite atteinte. Réinitialisation dans %2$@ (%3$@).";
 "dashboard.arrange" = "Agencer";
 "dashboard.arrange.help" = "Agencer cette page : fais glisser ses cartes et ses colonnes";
 "dashboard.arrange.done" = "Terminé";
 "dashboard.arrange.reset" = "Réinitialiser";
 "dashboard.arrange.reset.help" = "Remet chaque carte là où l'ordre des blocs de Studio la place";
-"dashboard.arrange.hint" = "Glisse une carte sur une ligne pour la placer à côté des cartes qui s'y trouvent, ou au-dessus ou en dessous d'une ligne pour lui donner sa propre ligne. Glisse une colonne par son nom.";
-"dashboard.arrange.hint.solo" = "Glisse une carte sur une ligne pour la placer à côté des cartes qui s'y trouvent, ou au-dessus ou en dessous d'une ligne pour lui donner sa propre ligne.";
+"dashboard.arrange.hint" = "Glisse une carte sur une ligne pour la placer à côté des cartes qui s'y trouvent, ou au-dessus ou en dessous d'une ligne pour lui donner sa propre ligne. La ligne du haut est toujours dessinée en grand, le reste en petit. Glisse une colonne par son nom.";
+"dashboard.arrange.hint.solo" = "Glisse une carte sur une ligne pour la placer à côté des cartes qui s'y trouvent, ou au-dessus ou en dessous d'une ligne pour lui donner sa propre ligne. La ligne du haut est toujours dessinée en grand, le reste en petit.";
 "dashboard.editor.arranged" = "Les cartes que tu as déplacées sur la page d'accueil gardent la place que tu leur as donnée, quel que soit l'ordre ici.";
 "dashboard.editor.arranged.reset" = "Réinitialiser la page d'accueil";
 

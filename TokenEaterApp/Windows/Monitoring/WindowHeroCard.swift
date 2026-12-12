@@ -23,6 +23,10 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
 
+    /// The window to draw instead of the glance one: a small card's window
+    /// that an arrangement put in the top row, by its id.
+    var showing: String? = nil
+
     @State private var hovering = false
 
     /// The shortest window the plan actually has, unless the user pinned one.
@@ -34,7 +38,8 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
     /// the case the old rule existed for, a Pro plan with no 5-hour window at
     /// all, because shortest-available then simply means weekly.
     private var window: RateWindowSnapshot? {
-        WindowHeroCard.heroWindow(of: store, pinned: settingsStore.heroWindow(for: store.provider))
+        if let showing, let match = store.windows.first(where: { $0.id == showing }) { return match }
+        return WindowHeroCard.heroWindow(of: store, pinned: settingsStore.heroWindow(for: store.provider))
     }
 
     /// A reset instant already in the past is not a countdown. Claude's card

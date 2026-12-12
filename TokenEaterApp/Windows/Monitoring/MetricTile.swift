@@ -126,7 +126,7 @@ struct MetricTile: View {
                     .frame(width: 14)
                 tileLabel(suffix: nil)
                 if limitReached {
-                    DashboardLimitMark(size: 9)
+                    limitMark
                 }
                 Spacer(minLength: 0)
             }
@@ -208,6 +208,14 @@ struct MetricTile: View {
                 tileLabelText(label)
             }
         }
+    }
+
+    private var limitMark: some View {
+        DashboardLimitMark(size: 9, tooltip: DashboardLimitMark.tooltip(
+            window: label,
+            countdown: resetText,
+            clock: resetDate.map(absoluteResetText(date:))
+        ))
     }
 
     private func tileLabelText(_ text: String) -> some View {
@@ -307,7 +315,7 @@ struct MetricTile: View {
                     .frame(width: 14)
                 tileLabel(suffix: "7D")
                 if limitReached {
-                    DashboardLimitMark(size: 9)
+                    limitMark
                 }
                 Spacer(minLength: 0)
                 if let delta = insights?.deltaPercent {

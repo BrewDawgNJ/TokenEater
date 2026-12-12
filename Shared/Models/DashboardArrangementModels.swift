@@ -45,14 +45,27 @@ enum DashboardCard {
         }
     }
 
+    /// Whether a card has two formats: the glance one (its number at full
+    /// size beside a ring, the tall card) and the small one. An arranged
+    /// section picks by the row: the glance format in the top row, the small
+    /// one anywhere else, so the top row of every section reads alike
+    /// whichever card the user put there. The footer and the Extra Credits
+    /// card have one format.
+    static func hasGlanceFormat(_ id: String) -> Bool {
+        switch kind(of: id) {
+        case .hero, .tile, .pacing: return true
+        case .extraCredits, .footer, .none: return false
+        }
+    }
+
     /// The narrowest a card may get and still sit beside another one. Below
     /// it the card's number or label would truncate, so a row that cannot
     /// give every card this much wraps, and a drop that would not fit is not
-    /// offered.
-    static func minimumWidth(of id: String) -> CGFloat {
+    /// offered. A card in its glance format (`glance`: the row is the top
+    /// one) needs room for the large number.
+    static func minimumWidth(of id: String, glance: Bool) -> CGFloat {
         switch kind(of: id) {
-        case .hero: return 170
-        case .tile, .pacing: return 100
+        case .hero, .tile, .pacing: return glance ? 170 : 100
         case .extraCredits: return 170
         case .footer, .none: return 100
         }
@@ -148,6 +161,12 @@ enum DashboardArrangement {
         }
     }
 
+    /// The cards drawn in their glance format: the ones in the top row that
+    /// have one.
+    static func glanceCards(in rows: [[String]]) -> Set<String> {
+        Set((rows.first ?? []).filter(DashboardCard.hasGlanceFormat))
+    }
+
     // MARK: - Moving
 
     /// The rows once `card` has moved to `target`. Unknown ids leave the
@@ -183,23 +202,24 @@ enum DashboardArrangement {
     }
 
     /// The narrowest section that still shows `row` with `perLine` cards
-    /// abreast. One per line always fits.
-    static func minimumWidth(of row: [String], perLine: Int, spacing: CGFloat) -> CGFloat {
+    /// abreast. One per line always fits. `glance` says the row is the top
+    /// one, whose cards draw in their glance format.
+    static func minimumWidth(of row: [String], perLine: Int, spacing: CGFloat, glance: Bool) -> CGFloat {
         guard perLine > 1 else { return 0 }
         return lines(row, perLine: perLine)
             .map { line in
-                line.map(DashboardCard.minimumWidth(of:)).reduce(0, +) + spacing * CGFloat(line.count - 1)
+                line.map { DashboardCard.minimumWidth(of: $0, glance: glance) }.reduce(0, +)
+                    + spacing * CGFloat(line.count - 1)
             }
             .max() ?? 0
     }
 
-    /// Whether `card` can join `row` and all of them still sit on one line
-    /// in a section this wide. A card already in the row only changes
-    /// places there, which always fits.
-    static func fits(_ card: String, in row: [String], width: CGFloat, spacing: CGFloat) -> Bool {
-        guard !row.contains(card) else { return true }
-        let joined = row + [card]
-        return minimumWidth(of: joined, perLine: joined.count, spacing: spacing) <= width
+    /// Whether the row `card` sits in, in `rows`, holds all its cards on one
+    /// line in a section this wide.
+    static func rowFits(of card: String, in rows: [[String]], width: CGFloat, spacing: CGFloat) -> Bool {
+        guard let index = rows.firstIndex(where: { $0.contains(card) }) else { return false }
+        let row = rows[index]
+        return minimumWidth(of: row, perLine: row.count, spacing: spacing, glance: index == 0) <= width
     }
 
     // MARK: - Drop
@@ -221,7 +241,10 @@ enum DashboardArrangement {
     /// the row's top or bottom edge the card gets a row of its own above or
     /// below; over the rest of the row it becomes a sibling, before or after
     /// the card it is nearest to. A row with no room for one more card on
-    /// its line only offers above and below.
+    /// its line only offers above and below. Room is judged on the rows as
+    /// the drop would leave them: a card that joins the top row, or whose
+    /// leaving makes another row the top one, is measured in the format it
+    /// would then have.
     ///
     /// - Parameters:
     ///   - rows: the visible rows.
@@ -248,19 +271,25 @@ enum DashboardArrangement {
         let band = min(18, rect.height * 0.3)
         let others = row.filter { $0 != card }
         let inBand = point.y < rect.minY + band || point.y > rect.maxY - band
-        let canJoin = !others.isEmpty && fits(card, in: row, width: width, spacing: spacing)
 
-        let drop: Drop
-        if !inBand, canJoin,
-           let anchor = nearest(others, to: point, frames: frames),
-           let frame = frames[anchor] {
+        var beside: Drop?
+        if !inBand, let anchor = nearest(others, to: point, frames: frames), let frame = frames[anchor] {
             let after = point.x >= frame.midX
-            let x = after ? frame.maxX + spacing / 2 : frame.minX - spacing / 2
-            drop = Drop(
-                target: .beside(anchor: anchor, after: after),
-                indicator: CGRect(x: x - indicatorThickness / 2, y: frame.minY,
-                                  width: indicatorThickness, height: frame.height)
-            )
+            let target = Target.beside(anchor: anchor, after: after)
+            // Changing places inside a row needs no more room than it has.
+            if row.contains(card)
+                || rowFits(of: card, in: moving(card, to: target, in: rows), width: width, spacing: spacing) {
+                let x = after ? frame.maxX + spacing / 2 : frame.minX - spacing / 2
+                beside = Drop(
+                    target: target,
+                    indicator: CGRect(x: x - indicatorThickness / 2, y: frame.minY,
+                                      width: indicatorThickness, height: frame.height)
+                )
+            }
+        }
+        let drop: Drop
+        if let beside {
+            drop = beside
         } else {
             let below = point.y >= rect.midY
             let y = below ? rect.maxY + spacing / 2 : rect.minY - spacing / 2

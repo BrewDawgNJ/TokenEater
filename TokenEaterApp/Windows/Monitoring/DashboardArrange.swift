@@ -171,8 +171,10 @@ struct DashboardArrangedRows<Card: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            ForEach(rows, id: \.self) { row in
-                rowView(row)
+            // The top row's cards draw in their glance format, which
+            // needs more room each.
+            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                rowView(row, glance: index == 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,13 +188,15 @@ struct DashboardArrangedRows<Card: View>: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: [String]) -> some View {
+    private func rowView(_ row: [String], glance: Bool) -> some View {
         if row.count == 1 {
             slot(row[0])
         } else {
             ViewThatFits(in: .horizontal) {
                 ForEach(Array((1...row.count).reversed()), id: \.self) { perLine in
-                    let minimum = DashboardArrangement.minimumWidth(of: row, perLine: perLine, spacing: DS.Spacing.sm)
+                    let minimum = DashboardArrangement.minimumWidth(
+                        of: row, perLine: perLine, spacing: DS.Spacing.sm, glance: glance
+                    )
                     lines(row, perLine: perLine)
                         .frame(minWidth: minimum, idealWidth: minimum, maxWidth: .infinity)
                 }

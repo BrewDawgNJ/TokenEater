@@ -151,15 +151,32 @@ struct ProviderStatusNotice: View {
 }
 
 /// The mark a card wears when its window is at its limit: a small warning
-/// triangle after the card's label, which says "Limit reached" on hover.
+/// triangle after the card's label. On hover it says which quota is used up
+/// and when it comes back.
 struct DashboardLimitMark: View {
     var size: CGFloat = 10
+    var tooltip: String = String(localized: "codex.limitReached")
 
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
             .font(.system(size: size, weight: .semibold))
             .foregroundStyle(DS.Palette.semanticError)
-            .help(String(localized: "codex.limitReached"))
-            .accessibilityLabel(Text("codex.limitReached"))
+            // A little more than the glyph to hover: it is ten points wide.
+            .frame(width: size + 6, height: size + 6)
+            .contentShape(Rectangle())
+            .help(tooltip)
+            .accessibilityLabel(Text(tooltip))
+    }
+
+    /// "Session quota used up: limit reached. It resets in 1h37 (1:00 AM)."
+    /// The reset goes when the window gives none.
+    static func tooltip(window: String, countdown: String?, clock: String?) -> String {
+        guard let countdown, !countdown.isEmpty else {
+            return String(format: String(localized: "dashboard.limit.tooltip"), window)
+        }
+        guard let clock, !clock.isEmpty else {
+            return String(format: String(localized: "dashboard.limit.tooltip.resets"), window, countdown)
+        }
+        return String(format: String(localized: "dashboard.limit.tooltip.resets.at"), window, countdown, clock)
     }
 }

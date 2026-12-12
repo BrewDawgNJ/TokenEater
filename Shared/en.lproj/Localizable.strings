@@ -1163,13 +1163,16 @@
 "dashboard.order.label" = "Section order";
 "dashboard.order.up" = "Move up";
 "dashboard.order.down" = "Move down";
+"dashboard.limit.tooltip" = "%@ quota used up: limit reached.";
+"dashboard.limit.tooltip.resets" = "%1$@ quota used up: limit reached. It resets in %2$@.";
+"dashboard.limit.tooltip.resets.at" = "%1$@ quota used up: limit reached. It resets in %2$@ (%3$@).";
 "dashboard.arrange" = "Arrange";
 "dashboard.arrange.help" = "Arrange this page: drag its cards and columns";
 "dashboard.arrange.done" = "Done";
 "dashboard.arrange.reset" = "Reset";
 "dashboard.arrange.reset.help" = "Put every card back where Studio's block order puts it";
-"dashboard.arrange.hint" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own. Drag a column by its name.";
-"dashboard.arrange.hint.solo" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own.";
+"dashboard.arrange.hint" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own. The top row is always drawn large, the rest small. Drag a column by its name.";
+"dashboard.arrange.hint.solo" = "Drag a card onto a row to set it beside the cards there, or above or below a row to give it a row of its own. The top row is always drawn large, the rest small.";
 "dashboard.editor.arranged" = "Cards you dragged on the home page keep the place you gave them, whatever the order here.";
 "dashboard.editor.arranged.reset" = "Reset the home page";
 

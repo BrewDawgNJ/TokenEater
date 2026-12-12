@@ -160,18 +160,43 @@ struct DashboardArrangementTests {
     func rowWidths() {
         let row = [Self.weekly, Self.fable, Self.session]
         #expect(DashboardArrangement.lines(row, perLine: 2) == [[Self.weekly, Self.fable], [Self.session]])
-        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 3, spacing: 12) == 324)
-        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 2, spacing: 12) == 212)
-        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 1, spacing: 12) == 0)
+        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 3, spacing: 12, glance: false) == 324)
+        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 2, spacing: 12, glance: false) == 212)
+        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 1, spacing: 12, glance: false) == 0)
+        // In the top row the same cards draw large and need more each.
+        #expect(DashboardArrangement.minimumWidth(of: row, perLine: 3, spacing: 12, glance: true) == 534)
+        #expect(DashboardArrangement.minimumWidth(of: [Self.weekly, Self.footer], perLine: 2, spacing: 12, glance: true) == 282)
     }
 
-    @Test("A card joins a row only while they all fit on one line")
-    func joiningNeedsRoom() {
-        #expect(DashboardArrangement.fits(Self.session, in: [Self.weekly], width: 220, spacing: 12))
-        #expect(!DashboardArrangement.fits(Self.session, in: [Self.weekly, Self.fable], width: 220, spacing: 12))
-        #expect(!DashboardArrangement.fits(Self.hero, in: [Self.weekly], width: 220, spacing: 12))
-        // Changing places inside a row needs no more room than it has.
-        #expect(DashboardArrangement.fits(Self.fable, in: [Self.weekly, Self.fable], width: 120, spacing: 12))
+    @Test("A row holds its cards on one line only while each keeps its minimum")
+    func rowsNeedRoom() {
+        let rows = [[Self.hero], [Self.weekly, Self.session], [Self.fable, Self.week, Self.footer]]
+        #expect(DashboardArrangement.rowFits(of: Self.session, in: rows, width: 220, spacing: 12))
+        #expect(!DashboardArrangement.rowFits(of: Self.week, in: rows, width: 220, spacing: 12))
+        #expect(DashboardArrangement.rowFits(of: Self.week, in: rows, width: 324, spacing: 12))
+        // The same pair in the top row draws large: 170 each.
+        let top = [[Self.weekly, Self.session], [Self.hero]]
+        #expect(!DashboardArrangement.rowFits(of: Self.session, in: top, width: 220, spacing: 12))
+        #expect(DashboardArrangement.rowFits(of: Self.session, in: top, width: 352, spacing: 12))
+        #expect(!DashboardArrangement.rowFits(of: "tile:gone", in: rows, width: 900, spacing: 12))
+    }
+
+    // MARK: - Formats
+
+    @Test("The top row draws large, whichever cards sit there; the rest draw small")
+    func topRowIsTheGlanceRow() {
+        // As the page has always been: the glance card alone on top.
+        #expect(DashboardArrangement.glanceCards(in: Self.column) == [Self.hero])
+        // A small card moved above it takes the format, and the glance card
+        // below gives it up.
+        let moved = DashboardArrangement.moving(Self.weekly, to: .ownRow(anchor: Self.hero, below: false), in: Self.column)
+        #expect(DashboardArrangement.glanceCards(in: moved) == [Self.weekly])
+        // A pacing card has the format too; siblings in the top row share it.
+        #expect(DashboardArrangement.glanceCards(in: [[Self.session, Self.hero], [Self.weekly]])
+                == [Self.session, Self.hero])
+        // The footer and Extra Credits have one format.
+        #expect(DashboardArrangement.glanceCards(in: [[Self.footer, DashboardCard.extraCredits], [Self.hero]]).isEmpty)
+        #expect(DashboardArrangement.glanceCards(in: []).isEmpty)
     }
 
     // MARK: - Drop
@@ -224,6 +249,17 @@ struct DashboardArrangementTests {
         // In a wider section it can.
         #expect(drop(Self.session, x: 60, y: 300, width: 400)?.target
                 == .beside(anchor: Self.weekly, after: true))
+    }
+
+    @Test("A card that would draw large in the top row needs the room for it")
+    func dropIntoTheTopRow() {
+        // Beside the glance card both draw large: 352 wide, not the 282 a
+        // small card beside it would take.
+        #expect(drop(Self.weekly, x: 180, y: 100, width: 300)?.target == .ownRow(anchor: Self.hero, below: true))
+        #expect(drop(Self.weekly, x: 180, y: 100, width: 360)?.target == .beside(anchor: Self.hero, after: true))
+        // The glance card moved down draws small, so it fits beside a
+        // small card in a narrow column.
+        #expect(drop(Self.hero, x: 180, y: 400)?.target == .beside(anchor: Self.session, after: true))
     }
 
     @Test("Siblings change places by a drop on the other side of their neighbour")
