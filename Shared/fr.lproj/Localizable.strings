@@ -1375,7 +1375,7 @@
 "tooltip.dashboard.arrange.column" = "Glisse pour déplacer cette colonne";
 "tooltip.dashboard.pill.tier" = "Palier du plan : %@";
 "tooltip.dashboard.pill.org" = "Organisation de cette connexion : %@";
-"tooltip.dashboard.pill.resets" = "Réinitialisations en réserve : chacune lève tes limites Codex en avance. Clique pour ouvrir ta page d'utilisation Codex, où tu peux en utiliser une";
+"tooltip.dashboard.pill.resets" = "Réinitialisations en réserve : chacune lève tes limites Codex en avance. Clique pour ouvrir tes réglages d'utilisation ChatGPT, où tu peux en utiliser une";
 "tooltip.dashboard.pill.creditsCap" = "Le plafond des crédits Codex payants est atteint";
 "tooltip.dashboard.pill.credits" = "Crédits Codex payants, qui prennent le relais une fois le quota du plan consommé";
 "tooltip.dashboard.muse.activity" = "%1$@ tokens sur les cinq dernières heures et %2$@ sur les sept derniers jours, comptés depuis les journaux de Muse";

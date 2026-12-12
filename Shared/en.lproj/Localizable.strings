@@ -1375,7 +1375,7 @@
 "tooltip.dashboard.arrange.column" = "Drag to move this column";
 "tooltip.dashboard.pill.tier" = "Plan tier: %@";
 "tooltip.dashboard.pill.org" = "Organization of this login: %@";
-"tooltip.dashboard.pill.resets" = "Banked resets: each one clears your Codex limits early. Click to open your Codex usage page, where you use one";
+"tooltip.dashboard.pill.resets" = "Banked resets: each one clears your Codex limits early. Click to open your ChatGPT usage settings, where you use one";
 "tooltip.dashboard.pill.creditsCap" = "The cap on paid Codex credits is reached";
 "tooltip.dashboard.pill.credits" = "Paid Codex credits, which take over once the plan's quota is used";
 "tooltip.dashboard.muse.activity" = "%1$@ tokens in the last five hours and %2$@ in the last seven days, counted from Muse's own logs";

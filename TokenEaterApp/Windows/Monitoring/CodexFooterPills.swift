@@ -14,10 +14,10 @@ struct CodexFooterPills: View {
 
     private var pills: [DashboardPill] { Self.pills(of: codexStore) }
 
-    /// Codex's usage settings on the web, where a banked reset is used: the
-    /// usage summary there shows the same "1 reset available" and takes the
+    /// ChatGPT's usage settings on the web, where a banked reset is used: the
+    /// overview there shows the same "1 reset available" and takes the
     /// click. TokenEater only links to it, and never spends one.
-    static let usagePageURL = URL(string: "https://chatgpt.com/codex/settings/usage")!
+    static let usagePageURL = URL(string: "https://chatgpt.com/settings/usage?tab=overview")!
 
     /// The pills Codex has to show, in order; empty when it has none.
     static func pills(of codexStore: CodexUsageStore) -> [DashboardPill] {
