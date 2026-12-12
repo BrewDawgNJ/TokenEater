@@ -165,6 +165,7 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
             ) {
                 apply(template.composition)
             }
+            .help(String(format: String(localized: "tooltip.studio.menuBar.userTemplate"), template.name))
             .contextMenu {
                 Button(role: .destructive) {
                     settingsStore.menuBarUserTemplates.removeAll { $0.id == template.id }
@@ -184,6 +185,21 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
             ) {
                 apply(template.composition)
             }
+            .help(templateHelp(template))
+        }
+    }
+
+    /// What a built-in template puts in the menu bar, for its card's tooltip.
+    private func templateHelp(_ template: MenuBarBuiltinTemplate) -> String {
+        switch template {
+        case .classic:     return String(localized: "tooltip.studio.menuBar.template.classic")
+        case .minimalist:  return String(localized: "tooltip.studio.menuBar.template.minimalist")
+        case .pills:       return String(localized: "tooltip.studio.menuBar.template.pills")
+        case .pacingFocus: return String(localized: "tooltip.studio.menuBar.template.pacingFocus")
+        case .resetClock:  return String(localized: "tooltip.studio.menuBar.template.resetClock")
+        case .complete:    return String(localized: "tooltip.studio.menuBar.template.complete")
+        case .duo:         return String(localized: "tooltip.studio.menuBar.template.duo")
+        case .duoPills:    return String(localized: "tooltip.studio.menuBar.template.duoPills")
         }
     }
 
@@ -254,6 +270,7 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
                 addButton(for: .serviceStatus)
             }
         }
+        .help(String(localized: "tooltip.studio.menuBar.addSegment"))
     }
 
     /// One provider's metrics then pacing segments, for one account when
@@ -438,6 +455,7 @@ private struct MenuBarCustomStateCard: View {
             .scaleEffect(hovering ? 1.02 : 1.0)
         }
         .buttonStyle(.plain)
+        .help(String(localized: "tooltip.studio.menuBar.saveCustom"))
         .onHover { h in withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { hovering = h } }
     }
 }
@@ -538,6 +556,7 @@ private struct MenuBarLivePreview: View {
                             Color.clear.contentShape(Rectangle())
                         }
                         .frame(width: cw, height: h)
+                        .help(String(localized: "tooltip.studio.menuBar.previewSegment"))
                         .offset(x: x)
                         .onTapGesture {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
@@ -774,6 +793,7 @@ private struct MenuBarSegmentRow: View {
             HStack(spacing: 10) {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.35)).frame(width: 14)
+                    .help(String(localized: "tooltip.studio.segment.handle"))
                 Image(systemName: segment.kind.symbolName)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(isDimmed ? .white.opacity(0.3) : .white.opacity(0.7)).frame(width: 16)
@@ -782,6 +802,7 @@ private struct MenuBarSegmentRow: View {
                         if let account {
                             AccountDot(colorHex: account.colorHex, size: 7)
                                 .opacity(segment.isHidden || account.isPaused ? 0.4 : 1)
+                                .help(String(format: String(localized: "tooltip.studio.segment.account"), account.name))
                         }
                         KindLabel(
                             provider: segment.kind.provider,
@@ -805,11 +826,17 @@ private struct MenuBarSegmentRow: View {
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(
+                    segment.isHidden
+                        ? String(localized: "tooltip.studio.segment.show")
+                        : String(localized: "tooltip.studio.segment.hide")
+                )
                 Button(action: onDelete) {
                     Image(systemName: "trash").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4)).frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "tooltip.studio.segment.delete"))
             }
 
             HStack(spacing: 8) {
@@ -852,11 +879,28 @@ private struct MenuBarSegmentRow: View {
                     if style == segment.style { Label(style.localizedLabel, systemImage: "checkmark") }
                     else { Text(style.localizedLabel) }
                 }
+                .help(styleHelp(style))
             }
         } label: {
             EditorPickerLabel(caption: "editor.pick.style", value: segment.effectiveStyle.localizedLabel)
         }
         .menuStyle(.button).buttonStyle(.bordered).controlSize(.small).tint(.secondary).menuIndicator(.hidden).fixedSize()
+        .help(String(localized: "tooltip.studio.pick.style"))
+    }
+
+    /// What a style draws, for its menu item's tooltip.
+    private func styleHelp(_ style: MenuBarSegmentStyle) -> String {
+        switch style {
+        case .labelValue: return String(localized: "tooltip.studio.style.labelValue")
+        case .valueOnly:  return String(localized: "tooltip.studio.style.valueOnly")
+        case .mono:       return String(localized: "tooltip.studio.style.mono")
+        case .pill:       return String(localized: "tooltip.studio.style.pill")
+        case .dot:        return String(localized: "tooltip.studio.style.dot")
+        case .dotDelta:   return String(localized: "tooltip.studio.style.dotDelta")
+        case .delta:      return String(localized: "tooltip.studio.style.delta")
+        case .text:       return String(localized: "tooltip.studio.style.text")
+        case .glyph:      return String(localized: "tooltip.studio.style.glyph")
+        }
     }
 
     private var shapeMenu: some View {
@@ -873,6 +917,7 @@ private struct MenuBarSegmentRow: View {
             EditorPickerLabel(caption: "editor.pick.shape", value: segment.options.pacingShape.localizedLabel)
         }
         .menuStyle(.button).buttonStyle(.bordered).controlSize(.small).tint(.secondary).menuIndicator(.hidden).fixedSize()
+        .help(String(localized: "tooltip.studio.pick.shape"))
     }
 
     private var formatMenu: some View {
@@ -884,11 +929,22 @@ private struct MenuBarSegmentRow: View {
                     if format == segment.options.resetFormat { Label(format.localizedLabel, systemImage: "checkmark") }
                     else { Text(format.localizedLabel) }
                 }
+                .help(formatHelp(format))
             }
         } label: {
             EditorPickerLabel(caption: "editor.pick.format", value: segment.options.resetFormat.localizedLabel)
         }
         .menuStyle(.button).buttonStyle(.bordered).controlSize(.small).tint(.secondary).menuIndicator(.hidden).fixedSize()
+        .help(String(localized: "tooltip.studio.pick.format"))
+    }
+
+    /// How a format writes the reset, for its menu item's tooltip.
+    private func formatHelp(_ format: ResetDisplayFormat) -> String {
+        switch format {
+        case .relative: return String(localized: "tooltip.studio.format.relative")
+        case .absolute: return String(localized: "tooltip.studio.format.absolute")
+        case .both:     return String(localized: "tooltip.studio.format.both")
+        }
     }
 }
 
@@ -937,6 +993,7 @@ struct AccountPickerMenu: View {
             EditorPickerLabel(caption: "editor.pick.account", value: current.name)
         }
         .menuStyle(.button).buttonStyle(.bordered).controlSize(.small).tint(.secondary).menuIndicator(.hidden).fixedSize()
+        .help(String(localized: "tooltip.studio.pick.account"))
     }
 }
 

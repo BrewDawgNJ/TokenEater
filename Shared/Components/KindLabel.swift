@@ -23,8 +23,10 @@ struct KindLabel: View {
         HStack(spacing: 4) {
             if let provider, settingsStore.activeProviders.count > 1 {
                 ProviderGlyph(provider: provider, size: size - 2)
+                    .help(String(format: String(localized: "tooltip.studio.provider"), provider.displayName))
             }
             Text(text)
+                .help(text)
         }
         .font(.system(size: size, weight: weight))
         .foregroundStyle(color)

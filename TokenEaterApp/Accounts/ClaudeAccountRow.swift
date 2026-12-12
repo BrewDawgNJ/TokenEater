@@ -84,6 +84,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
     private var topLine: some View {
         HStack(spacing: DS.Spacing.xs) {
             AccountDot(colorHex: record.colorHex, size: 10)
+                .help(String(localized: "tooltip.accounts.row.colorDot"))
             Text(record.name)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(record.isPaused ? DS.Palette.textSecondary : DS.Palette.textPrimary)
@@ -91,9 +92,11 @@ struct ClaudeAccountRow<FolderLine: View>: View {
                 .help(record.name)
             if record.id.isMain {
                 tag(String(localized: "accounts.row.main"))
+                    .help(String(localized: "tooltip.accounts.row.main"))
             }
             if store.planType != .unknown {
                 tag(store.planType.displayLabel)
+                    .help(String(localized: "tooltip.accounts.row.plan"))
             }
             Spacer(minLength: DS.Spacing.xs)
             if !record.id.isMain {
@@ -309,6 +312,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
                 guard accountsStore.acceptIdentity(digest, for: record.id) else { return }
                 Task { await store.refresh(thresholds: themeStore.thresholds, force: true) }
             }
+            .help(String(localized: "tooltip.accounts.row.useThisAccount"))
         default:
             EmptyView()
         }
@@ -403,6 +407,7 @@ struct AccountLoginFacts: View {
                         .foregroundStyle(DS.Palette.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .help(fact)
                 }
             }
         }
@@ -435,6 +440,7 @@ struct AccountFolderLabel: View {
                     .foregroundStyle(DS.Palette.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .help(fact)
             }
         }
     }

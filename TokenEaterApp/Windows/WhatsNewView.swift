@@ -106,6 +106,7 @@ struct WhatsNewView: View {
                     .foregroundStyle(DS.Palette.textTertiary)
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.whatsnew.skip"))
         }
     }
 
@@ -119,6 +120,7 @@ struct WhatsNewView: View {
                         .animation(reduceMotion ? nil : DS.Motion.springSnap, value: pane)
                 }
             }
+            .help(String(format: String(localized: "tooltip.whatsnew.pages"), pane + 1, panes))
             Spacer()
             if pane > 0 {
                 secondaryButton("whatsNew.back") { pane -= 1 }
@@ -261,6 +263,7 @@ struct WhatsNewView: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color(hex: "#1E1E1E"))
         )
+        .help(String(localized: "tooltip.whatsnew.sample.menuBar"))
         .accessibilityHidden(true)
     }
 
@@ -331,6 +334,7 @@ struct WhatsNewView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .help(String(localized: "tooltip.whatsnew.sample.column"))
     }
 
     // MARK: - Pieces

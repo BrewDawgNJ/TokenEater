@@ -77,6 +77,7 @@ struct NotificationsSectionView: View {
                 ) {
                     settingsStore.notificationsEnabled.toggle()
                 }
+                .help(String(localized: "tooltip.settings.notifications.master"))
             }
 
             authorizationCard
@@ -165,6 +166,8 @@ struct NotificationsSectionView: View {
                                                  ? DS.Palette.textSecondary : DS.Palette.textTertiary)
                         }
                         bareToggle(master(provider))
+                            .help(String(format: String(localized: "settings.notifications.account.help"),
+                                         settingsStore.providerIdentities.label(for: provider)))
                     }
                     .frame(width: columnWidth)
                 }
@@ -250,19 +253,30 @@ struct NotificationsSectionView: View {
                 }
                 Spacer(minLength: 8)
                 ForEach(providers) { provider in
-                    cell(for: provider, binding: bindings[provider], planless: planless.contains(provider))
+                    cell(for: provider, binding: bindings[provider], planless: planless.contains(provider),
+                         help: cellHelp(label, provider))
                         .frame(width: showsColumns ? columnWidth : nil)
                 }
             }
         }
     }
 
+    /// Tooltip of one switch in the grid: which event it notifies about and
+    /// for which provider, or why it is greyed out.
+    private func cellHelp(_ label: String, _ provider: MetricProvider) -> String {
+        let name = settingsStore.providerIdentities.label(for: provider)
+        return master(provider).wrappedValue
+            ? String(format: String(localized: "tooltip.settings.notifications.cell"), label, name)
+            : String(format: String(localized: "tooltip.settings.notifications.cell.providerOff"), name)
+    }
+
     @ViewBuilder
-    private func cell(for provider: MetricProvider, binding: Binding<Bool>?, planless: Bool = false) -> some View {
+    private func cell(for provider: MetricProvider, binding: Binding<Bool>?, planless: Bool = false, help: String = "") -> some View {
         if let binding {
             bareToggle(binding)
                 .disabled(!master(provider).wrappedValue)
                 .opacity(master(provider).wrappedValue ? 1 : 0.35)
+                .help(help)
         } else {
             Text(verbatim: "\u{2013}")
                 .font(.system(size: 12, weight: .medium))
@@ -278,12 +292,13 @@ struct NotificationsSectionView: View {
     /// A setting that is deliberately one setting for every provider. It gets
     /// the mark rather than a duplicated switch per column, because splitting
     /// it would be inventing a preference nobody asked for.
-    private func sharedRow(_ label: String, hint: String? = nil, _ binding: Binding<Bool>) -> some View {
+    private func sharedRow(_ label: String, hint: String? = nil, help: String = "", _ binding: Binding<Bool>) -> some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.system(size: 12))
                     .foregroundStyle(DS.Palette.textPrimary)
+                    .help(help)
                 if let hint {
                     Text(hint)
                         .font(.system(size: 10.5))
@@ -295,6 +310,7 @@ struct NotificationsSectionView: View {
             if showsColumns { sharedMark }
             bareToggle(binding)
                 .frame(width: showsColumns ? columnWidth : nil)
+                .help(help)
         }
     }
 
@@ -335,6 +351,7 @@ struct NotificationsSectionView: View {
                 cardLabel(String(localized: "settings.notifications.status"))
                 HStack {
                     statusLabel
+                        .help(String(localized: "tooltip.settings.notifications.permission"))
                     Spacer()
                     if settingsStore.notificationStatus == .denied {
                         Button(String(localized: "settings.notifications.open")) {
@@ -343,6 +360,7 @@ struct NotificationsSectionView: View {
                         .font(.system(size: 11))
                         .buttonStyle(.plain)
                         .foregroundStyle(.blue)
+                        .help(String(localized: "tooltip.settings.notifications.openSettings"))
                     } else if settingsStore.notificationStatus != .authorized {
                         Button(String(localized: "settings.notifications.enable")) {
                             settingsStore.requestNotificationPermission()
@@ -354,6 +372,7 @@ struct NotificationsSectionView: View {
                         .font(.system(size: 11))
                         .buttonStyle(.plain)
                         .foregroundStyle(.blue)
+                        .help(String(localized: "tooltip.settings.notifications.enable"))
                     }
                     Button(String(localized: "settings.notifications.test")) {
                         sendTests()
@@ -468,11 +487,20 @@ struct NotificationsSectionView: View {
                 groupHeader(String(localized: "settings.notifications.group.pacing"),
                             String(localized: "settings.notifications.group.pacing.hint"))
                 sharedRow(String(localized: "settings.notifications.pacing.hot"),
+                          help: pacingHelp(margins: 2, zone: String(localized: "pacing.zone.hot")),
                           $settingsStore.notification.pacingHot)
                 sharedRow(String(localized: "settings.notifications.pacing.warning"),
+                          help: pacingHelp(margins: 1, zone: String(localized: "pacing.zone.warning")),
                           $settingsStore.notification.pacingWarning)
             }
         }
+    }
+
+    /// Tooltip of a pacing alert: how far ahead of an even pace it fires, in
+    /// multiples of the pacing margin, and the zone that distance is called.
+    private func pacingHelp(margins: Int, zone: String) -> String {
+        String(format: String(localized: "tooltip.settings.notifications.pacing"),
+               settingsStore.pacingMargin * margins, zone)
     }
 
     // MARK: - Reset reminders
@@ -535,6 +563,9 @@ struct NotificationsSectionView: View {
                 label: formatOffsetMinutes,
                 enabled: enabled
             )
+            .help(enabled
+                  ? String(localized: "tooltip.settings.notifications.offset")
+                  : String(localized: "tooltip.settings.notifications.offset.disabled"))
         }
         .padding(.leading, 12)
     }

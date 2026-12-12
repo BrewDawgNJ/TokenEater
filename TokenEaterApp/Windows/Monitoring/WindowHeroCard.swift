@@ -133,10 +133,26 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(settingsStore.providerIdentities.name(for: store.provider)) \(window?.label ?? "") \(pct)%"))
+        .help(tooltip)
     }
 }
 
 extension WindowHeroCard {
+    /// The window in words: its usage and reset, its pace, and, on the
+    /// glance card itself, the right-click that picks another window.
+    private var tooltip: String {
+        guard let window else { return String(localized: "codex.hero.noWindow") }
+        return DashboardTooltips.lines(
+            DashboardTooltips.usage(
+                window: window.kind.heroLabel(for: window.windowDuration), pct: window.pct,
+                countdown: window.relativeReset, resetDate: window.resetDate,
+                windowDuration: window.windowDuration
+            ),
+            DashboardTooltips.pace(window.pacing),
+            showing == nil && store.windows.count > 1 ? String(localized: "tooltip.dashboard.hero.menu") : nil
+        )
+    }
+
     /// The window the glance card shows: the pinned one if the plan has it,
     /// else the shortest. Shared with the dashboard grid, which skips it.
     static func heroWindow(of store: any WindowedUsageStore, pinned: String?) -> RateWindowSnapshot? {

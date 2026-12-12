@@ -25,6 +25,7 @@ struct AccountNameField: View {
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(DS.Palette.textTertiary)
+                .help(String(format: String(localized: "tooltip.accounts.name.count"), name.count, AccountNameRules.maxLength))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)

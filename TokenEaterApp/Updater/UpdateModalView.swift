@@ -113,6 +113,7 @@ struct UpdateModalView: View {
                 shimmerButton(String(localized: "update.download")) {
                     updateStore.downloadUpdate()
                 }
+                .help(String(format: String(localized: "tooltip.update.download"), newVersion))
 
                 Button(String(localized: "update.later")) {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
@@ -125,6 +126,7 @@ struct UpdateModalView: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.35))
+                .help(String(localized: "tooltip.update.later"))
             }
         }
     }
@@ -161,6 +163,7 @@ struct UpdateModalView: View {
                     .foregroundStyle(.white.opacity(0.4))
                 }
                 .buttonStyle(.plain)
+                .help(String(format: String(localized: "tooltip.update.notes.github"), version))
             }
 
             releaseNotesBody
@@ -479,6 +482,7 @@ struct UpdateModalView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 300)
                     .lineLimit(5)
+                    .help(message)
             }
 
             Button("Dismiss") {

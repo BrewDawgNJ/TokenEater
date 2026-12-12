@@ -44,6 +44,7 @@ struct ProviderIdentityMenu: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             caption("accounts.details.name")
             AccountNameField(name: $draftName, placeholder: provider.toolName, onCommit: saveEdits)
+                .help(String(localized: "tooltip.settings.provider.nameField"))
             caption("accounts.details.color")
             AccountColorPicker(
                 colorHex: $draftColor,

@@ -485,5 +485,6 @@ func providerCheckButton(isRunning: Bool, action: @escaping () -> Void) -> some 
         darkButton("settings.providers.check", action: action)
             .disabled(isRunning)
             .opacity(isRunning ? 0.5 : 1)
+            .help(String(localized: "tooltip.settings.providers.check"))
     }
 }

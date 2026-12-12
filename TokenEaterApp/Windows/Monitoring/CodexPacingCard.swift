@@ -77,6 +77,7 @@ struct CodexPacingCard: View {
         )
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.card).stroke(tint.opacity(0.2), lineWidth: 1))
         .dsShadow(DS.Shadow.subtle)
+        .help(DashboardTooltips.pacingCard(label: label, pacing: pacing))
     }
 
     private var zoneLabel: String {

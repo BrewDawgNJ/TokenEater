@@ -113,11 +113,15 @@ struct ProviderCard<Action: View, Footer: View>: View {
                 ProviderGlyph(provider: provider, size: 14)
                     .foregroundStyle(isLive ? DS.Palette.brandPrimary : DS.Palette.textTertiary)
             }
+            .help(isLive
+                  ? String(localized: "tooltip.settings.provider.live")
+                  : String(localized: "tooltip.settings.provider.notLive"))
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     if let colorHex {
                         AccountDot(colorHex: colorHex, size: 9)
+                            .help(String(localized: "tooltip.settings.provider.colorDot"))
                     }
                     Text(name)
                         .font(.system(size: 13, weight: .semibold))
@@ -139,6 +143,7 @@ struct ProviderCard<Action: View, Footer: View>: View {
                     .foregroundStyle(isLive ? DS.Palette.brandPrimary.opacity(0.9) : DS.Palette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .help(isEnabled ? lead : "")
             }
 
             Spacer(minLength: DS.Spacing.xs)
@@ -149,7 +154,9 @@ struct ProviderCard<Action: View, Footer: View>: View {
                 .scaleEffect(0.8)
                 .disabled(!lockedReason.isEmpty)
                 .opacity(lockedReason.isEmpty ? 1 : 0.45)
-                .help(lockedReason)
+                .help(lockedReason.isEmpty
+                      ? String(format: String(localized: "tooltip.settings.provider.toggle"), name)
+                      : lockedReason)
             if editsIdentity {
                 ProviderIdentityMenu(provider: provider)
             }

@@ -339,6 +339,7 @@ private struct ClaudeAccountSectionHeader: View {
     var body: some View {
         HStack(spacing: 5) {
             AccountDot(colorHex: account.colorHex, size: 7)
+                .help(String(format: String(localized: "tooltip.popover.accountDot"), account.name))
             Text(account.name)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
@@ -354,11 +355,25 @@ private struct ClaudeAccountSectionHeader: View {
                         .font(.system(size: 9, weight: caption.isAlert ? .semibold : .medium))
                         .foregroundStyle(caption.isAlert ? DS.Palette.semanticWarning.opacity(0.9) : .white.opacity(0.4))
                         .lineLimit(1)
+                        .help(captionHelp(caption))
                 }
             }
         }
         .padding(.horizontal, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The caption's tooltip: what those few words stand for. An alert points
+    /// at Settings, which says the same thing at length; a calm caption is
+    /// either the account's plan or the age of its numbers.
+    private func captionHelp(_ caption: (text: String, isAlert: Bool)) -> String {
+        if caption.isAlert {
+            return String(format: String(localized: "tooltip.popover.account.alert"), caption.text)
+        }
+        if store.planType != .unknown, caption.text == store.planType.displayLabel {
+            return String(format: String(localized: "tooltip.popover.plan"), account.name, caption.text)
+        }
+        return String(format: String(localized: "tooltip.popover.account.stale"), caption.text)
     }
 
     /// Where the account stands, in a few words, read from the same
@@ -425,17 +440,20 @@ private struct WindowProviderSectionHeader<Store: WindowedUsageStore & Observabl
                 .foregroundStyle(.white.opacity(0.6))
             if let hex = settingsStore.providerIdentities.colorHex(for: store.provider) {
                 AccountDot(colorHex: hex, size: 7)
+                    .help(String(format: String(localized: "tooltip.popover.accountDot"), settingsStore.providerIdentities.name(for: store.provider)))
             }
             Text(settingsStore.providerIdentities.name(for: store.provider))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
+                .help(settingsStore.providerIdentities.name(for: store.provider))
             Spacer(minLength: 6)
             if let plan = store.planLabel {
                 Text(plan)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)
+                    .help(String(format: String(localized: "tooltip.popover.plan"), settingsStore.providerIdentities.name(for: store.provider), plan))
             }
         }
         .padding(.horizontal, 2)

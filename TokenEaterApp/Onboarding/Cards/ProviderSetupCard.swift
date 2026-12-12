@@ -37,7 +37,7 @@ struct ProviderSetupCard: View {
                     .foregroundStyle(isTracked && state == .ready
                                      ? accent : DS.Palette.textSecondary)
             },
-            badge: { OnboardingSourceLabel(text: sourceLabel) },
+            badge: { OnboardingSourceLabel(text: sourceLabel).help(sourceHelp) },
             scene: {
                 scene
                     // Tracking off is a state of the whole card, not a line of
@@ -96,6 +96,16 @@ struct ProviderSetupCard: View {
         }
     }
 
+    /// Tooltip of the source badge: where this provider's numbers come from.
+    private var sourceHelp: String {
+        switch provider {
+        case .claude: return String(localized: "tooltip.onboarding.source.claude")
+        case .codex: return String(localized: "tooltip.onboarding.source.codex")
+        case .muse: return String(localized: "tooltip.onboarding.source.muse")
+        case .antigravity: return String(localized: "tooltip.onboarding.source.antigravity")
+        }
+    }
+
     // MARK: - Scene
 
     /// Claude's scene, plus the way out for someone whose Claude Code runs
@@ -148,6 +158,7 @@ struct ProviderSetupCard: View {
             }
             .buttonStyle(.plain)
             .disabled(isMovingFolder)
+            .help(custom == nil ? String(localized: "tooltip.onboarding.configDir") : label)
 
             if let folderFailure {
                 Text(folderFailure.userMessage)
@@ -156,6 +167,7 @@ struct ProviderSetupCard: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
+                    .help(folderFailure.userMessage)
             }
         }
     }
@@ -391,6 +403,7 @@ struct ProviderSetupCard: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .lineLimit(3)
+                .help(message)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -450,7 +463,9 @@ struct ProviderSetupCard: View {
                 .labelsHidden()
                 .disabled(isLastTracked)
                 .opacity(isLastTracked ? 0.45 : 1)
-                .help(isLastTracked ? String(localized: "onboarding.provider.lastOne") : "")
+                .help(isLastTracked
+                      ? String(localized: "onboarding.provider.lastOne")
+                      : String(format: String(localized: "tooltip.onboarding.provider.track"), provider.displayName))
         }
     }
 
@@ -462,6 +477,7 @@ struct ProviderSetupCard: View {
 
         case .notInstalled:
             OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
+                .help(String(localized: "tooltip.onboarding.redetect"))
 
         case .needsAction:
             switch provider {
@@ -475,6 +491,7 @@ struct ProviderSetupCard: View {
                 ) { viewModel.connect() }
             case .codex, .muse, .antigravity:
                 OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
+                    .help(String(localized: "tooltip.onboarding.redetect"))
             }
 
         case .failed:
@@ -482,6 +499,7 @@ struct ProviderSetupCard: View {
                 if provider == .claude { viewModel.connectionStatus = .idle }
                 refresh()
             }
+            .help(String(localized: "tooltip.onboarding.redetect"))
         }
     }
 

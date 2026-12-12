@@ -39,15 +39,17 @@ func cardLabel(_ text: String) -> some View {
 
 // MARK: - Dark Toggle
 
-func darkToggle(_ label: String, isOn: Binding<Bool>) -> some View {
+func darkToggle(_ label: String, isOn: Binding<Bool>, help: String = "") -> some View {
     HStack {
         Toggle("", isOn: isOn)
             .toggleStyle(.switch)
             .tint(DS.Palette.accentSettings)
             .labelsHidden()
+            .help(help)
         Text(label)
             .font(.system(size: 13))
             .foregroundStyle(.white.opacity(0.8))
+            .help(help)
         Spacer()
     }
 }
@@ -112,6 +114,7 @@ struct ResetSectionButton: View {
                     .foregroundStyle(.red.opacity(0.7))
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.settings.resetSection"))
             .alert(confirmTitle, isPresented: $showAlert) {
                 Button(String(localized: "settings.section.reset.cancel"), role: .cancel) { }
                 Button(String(localized: "settings.section.reset.action"), role: .destructive) {

@@ -14,13 +14,20 @@ struct CodexFooterPills: View {
 
     private var pills: [DashboardPill] { Self.pills(of: codexStore) }
 
+    /// Codex's usage settings on the web, where a banked reset is used: the
+    /// usage summary there shows the same "1 reset available" and takes the
+    /// click. TokenEater only links to it, and never spends one.
+    static let usagePageURL = URL(string: "https://chatgpt.com/codex/settings/usage")!
+
     /// The pills Codex has to show, in order; empty when it has none.
     static func pills(of codexStore: CodexUsageStore) -> [DashboardPill] {
         var pills: [DashboardPill] = []
         if codexStore.planType != .unknown {
             pills.append(DashboardPill(
                 id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
-                value: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor
+                value: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor,
+                help: String(format: String(localized: "tooltip.dashboard.pill.tier"),
+                             codexStore.planType.displayLabel)
             ))
         }
         if let resets = codexStore.lastUsage?.resetCreditsAvailable {
@@ -30,7 +37,9 @@ struct CodexFooterPills: View {
                 value: resets == 1
                     ? String(localized: "widget.codex.reset.single")
                     : String(format: String(localized: "widget.codex.resets"), max(0, resets)),
-                tint: resets > 0 ? .orange : DS.Palette.textTertiary
+                tint: resets > 0 ? .orange : DS.Palette.textTertiary,
+                help: String(localized: "tooltip.dashboard.pill.resets"),
+                url: usagePageURL
             ))
         }
         // The credit balance used to be a bare line of small text under this
@@ -41,7 +50,8 @@ struct CodexFooterPills: View {
             if credits.overageLimitReached == true {
                 pills.append(DashboardPill(
                     id: "credits", icon: "exclamationmark.circle",
-                    value: String(localized: "codex.credits.cap"), tint: .orange
+                    value: String(localized: "codex.credits.cap"), tint: .orange,
+                    help: String(localized: "tooltip.dashboard.pill.creditsCap")
                 ))
             } else if credits.hasCredits == true {
                 pills.append(DashboardPill(
@@ -51,7 +61,8 @@ struct CodexFooterPills: View {
                         ? String(localized: "codex.credits.unlimited")
                         : String(format: String(localized: "codex.credits.balance"),
                                  credits.displayBalance ?? "-"),
-                    tint: DS.Palette.textTertiary
+                    tint: DS.Palette.textTertiary,
+                    help: String(localized: "tooltip.dashboard.pill.credits")
                 ))
             }
         }

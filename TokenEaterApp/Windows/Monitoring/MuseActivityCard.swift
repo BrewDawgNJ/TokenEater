@@ -97,5 +97,10 @@ struct MuseActivityCard: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
+        // The exact counts: the card rounds them ("1.2M").
+        .help(activity.map {
+            String(format: String(localized: "tooltip.dashboard.muse.activity"),
+                   $0.lastFiveHours.formatted(), $0.lastSevenDays.formatted())
+        } ?? String(localized: "dashboard.muse.localSource"))
     }
 }

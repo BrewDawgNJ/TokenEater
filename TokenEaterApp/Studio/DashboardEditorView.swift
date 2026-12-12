@@ -47,6 +47,7 @@ struct DashboardEditorView: View {
                         settingsStore.dashboardComposition = .default
                     }
                 }
+                .help(String(localized: "tooltip.studio.dashboard.resetBlocks"))
             }
 
             VStack(spacing: 8) {
@@ -92,6 +93,7 @@ struct DashboardEditorView: View {
                             settingsStore.resetDashboardArrangements()
                         }
                     }
+                    .help(String(localized: "tooltip.studio.dashboard.resetArrangement"))
                 }
             }
         }
@@ -111,6 +113,7 @@ struct DashboardEditorView: View {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DS.Palette.textTertiary.opacity(0.7))
+                .help(String(localized: "tooltip.studio.dragToReorder"))
 
             // A wireframe of the block, not a render of it: the real views own
             // history and insight stores and warm a scan on appear, so a live
@@ -119,6 +122,7 @@ struct DashboardEditorView: View {
             BlockWireframe(block: entry.block)
                 .frame(width: 46, height: 30)
                 .opacity(entry.isHidden ? 0.35 : 1)
+                .help(blockHelp(entry.block))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.block.localizedName)
@@ -156,7 +160,7 @@ struct DashboardEditorView: View {
             .buttonStyle(.plain)
             .disabled(!canHide(entry))
             .opacity(canHide(entry) ? 1 : 0.35)
-            .help(canHide(entry) ? "" : String(localized: "dashboard.editor.lastBlock"))
+            .help(visibilityHelp(entry))
         }
         .padding(.horizontal, DS.Spacing.sm)
         .padding(.vertical, DS.Spacing.xs)
@@ -170,6 +174,25 @@ struct DashboardEditorView: View {
         )
         .opacity(isDragging ? 0.45 : (entry.isHidden ? 0.6 : 1))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isDragging)
+    }
+
+    /// What the eye button does to this block, or why it cannot.
+    private func visibilityHelp(_ entry: DashboardComposition.Entry) -> String {
+        guard canHide(entry) else { return String(localized: "dashboard.editor.lastBlock") }
+        return entry.isHidden
+            ? String(localized: "tooltip.studio.dashboard.showBlock")
+            : String(localized: "tooltip.studio.dashboard.hideBlock")
+    }
+
+    /// What a block holds, for the tooltip of its wireframe.
+    private func blockHelp(_ block: DashboardBlock) -> String {
+        switch block {
+        case .hero:         return String(localized: "tooltip.studio.dashboard.block.hero")
+        case .windows:      return String(localized: "tooltip.studio.dashboard.block.windows")
+        case .pacing:       return String(localized: "tooltip.studio.dashboard.block.pacing")
+        case .extraCredits: return String(localized: "tooltip.studio.dashboard.block.extraCredits")
+        case .footer:       return String(localized: "tooltip.studio.dashboard.block.footer")
+        }
     }
 }
 
@@ -326,14 +349,17 @@ private struct HomeSectionsEditor: View {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DS.Palette.textTertiary.opacity(0.7))
+                .help(String(localized: "tooltip.studio.dragToReorder"))
 
             ProviderGlyph(provider: section.provider, size: 12)
                 .foregroundStyle(DS.Palette.textSecondary)
+                .help(String(format: String(localized: "tooltip.studio.provider"), section.provider.displayName))
             // The dot's slot stays on Codex's row too, so every name starts
             // at the same place.
             if settingsStore.showsAccountMarkers {
                 if case .claude(let account) = section, let summary = settingsStore.claudeAccount(account) {
                     AccountDot(colorHex: summary.colorHex, size: 8)
+                        .help(String(localized: "tooltip.studio.accountColor"))
                 } else {
                     Color.clear.frame(width: 8, height: 8)
                 }
@@ -343,6 +369,7 @@ private struct HomeSectionsEditor: View {
                 .foregroundStyle(DS.Palette.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .help(name(of: section))
 
             Spacer(minLength: DS.Spacing.sm)
 

@@ -1067,6 +1067,9 @@ final class StatusBarController: NSObject {
         // drag from anywhere on the background so the window doesn't feel
         // stuck behind the titlebar strip.
         window.isMovableByWindowBackground = isOnboarding
+        // A dashboard left open beside other work is read while another app
+        // is in front: its tooltips answer a hover there too.
+        window.allowsToolTipsWhenApplicationIsInactive = true
         window.delegate = self
 
         let hostingController = NSHostingController(rootView: appView)

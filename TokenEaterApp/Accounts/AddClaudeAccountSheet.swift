@@ -97,6 +97,7 @@ struct AddClaudeAccountSheet: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
+            .help(String(localized: "tooltip.accounts.add.close"))
         }
         .padding(.horizontal, DS.Spacing.lg)
         .padding(.top, 18)
@@ -184,6 +185,9 @@ struct AddClaudeAccountSheet: View {
                     action: connect
                 )
                 .keyboardShortcut(.defaultAction)
+                .help(selected?.hasLogin == true
+                      ? String(localized: "tooltip.accounts.add.connect")
+                      : String(localized: "tooltip.accounts.add.connect.disabled"))
             }
         }
     }
@@ -385,6 +389,7 @@ struct AddClaudeAccountSheet: View {
                     finish(pending)
                 }
                 .keyboardShortcut(.defaultAction)
+                .help(String(localized: "tooltip.accounts.add.done"))
             }
         }
     }
@@ -400,6 +405,7 @@ struct AddClaudeAccountSheet: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DS.Palette.textPrimary)
                         .lineLimit(1)
+                        .help(shownName)
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 10))
                         .foregroundStyle(DS.Palette.brandPrimary)
@@ -517,6 +523,7 @@ struct AddClaudeAccountSheet: View {
                 .foregroundStyle(DS.Palette.textTertiary)
                 .lineLimit(1)
                 .frame(width: 96, alignment: .leading)
+                .help(label)
             ScrollView(.horizontal, showsIndicators: false) {
                 Image(nsImage: image)
                     .resizable()
@@ -530,6 +537,7 @@ struct AddClaudeAccountSheet: View {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(Color(hex: "#1E1E1E"))
             )
+            .help(String(localized: "tooltip.accounts.add.preview"))
         }
     }
 
@@ -599,6 +607,8 @@ private struct CandidateRow: View {
                         .font(.system(size: 10))
                         .foregroundStyle(DS.Palette.textTertiary)
                         .lineLimit(1)
+                        .help(String(format: String(localized: "tooltip.accounts.add.activity"),
+                                     activity.formatted(date: .abbreviated, time: .shortened)))
                 }
             }
 
@@ -734,6 +744,7 @@ struct CommandBox: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
+                .help(command)
             Spacer(minLength: 4)
             Button {
                 NSPasteboard.general.clearContents()
@@ -817,6 +828,7 @@ struct FlowChips: View {
                     Capsule().fill(Color.white.opacity(0.06))
                         .overlay(Capsule().stroke(Color.white.opacity(0.07), lineWidth: 1))
                 )
+                .help(item)
         }
     }
 }

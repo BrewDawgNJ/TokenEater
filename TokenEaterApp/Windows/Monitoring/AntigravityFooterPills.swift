@@ -16,7 +16,8 @@ struct AntigravityFooterPills: View {
         guard let plan = antigravityStore.planLabel else { return [] }
         return [DashboardPill(
             id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
-            value: plan, tint: DS.Palette.textTertiary
+            value: plan, tint: DS.Palette.textTertiary,
+            help: String(format: String(localized: "tooltip.dashboard.pill.tier"), plan)
         )]
     }
 }

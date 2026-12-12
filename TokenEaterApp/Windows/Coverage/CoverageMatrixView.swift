@@ -71,6 +71,7 @@ struct CoverageMatrixView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .help(capability.localizedName)
 
             ForEach(MetricProvider.allCases) { provider in
                 mark(capability.support(for: provider))
@@ -106,6 +107,7 @@ struct CoverageMatrixView: View {
             Circle()
                 .fill(DS.Palette.brandPrimary)
                 .frame(width: 8, height: 8)
+                .help(String(localized: "tooltip.coverage.full"))
         case .partial(let why):
             Circle()
                 .fill(DS.Palette.semanticWarning)
@@ -115,6 +117,7 @@ struct CoverageMatrixView: View {
             Circle()
                 .strokeBorder(DS.Palette.textPrimary.opacity(0.18), lineWidth: 1)
                 .frame(width: 8, height: 8)
+                .help(String(localized: "tooltip.coverage.none"))
         }
     }
 
@@ -123,8 +126,11 @@ struct CoverageMatrixView: View {
     private var legend: some View {
         HStack(spacing: 14) {
             legendItem(DS.Palette.brandPrimary, "coverage.legend.full", filled: true)
+                .help(String(localized: "tooltip.coverage.full"))
             legendItem(DS.Palette.semanticWarning, "coverage.legend.partial", filled: true)
+                .help(String(localized: "tooltip.coverage.partial"))
             legendItem(DS.Palette.textPrimary.opacity(0.18), "coverage.legend.none", filled: false)
+                .help(String(localized: "tooltip.coverage.none"))
         }
         .padding(.top, 14)
     }

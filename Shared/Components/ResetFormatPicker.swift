@@ -9,5 +9,6 @@ struct ResetFormatPicker: View {
             options: ResetDisplayFormat.allCases,
             label: { $0.localizedLabel }
         )
+        .help(String(localized: "tooltip.studio.pick.format"))
     }
 }

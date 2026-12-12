@@ -288,6 +288,7 @@ private struct ArrangeCardSlot<Content: View>: View {
                             .onChanged(onChanged)
                             .onEnded { _ in onEnded() }
                         )
+                        .help(String(localized: "tooltip.dashboard.arrange.card"))
                 }
             }
             .background {
@@ -359,6 +360,7 @@ struct ArrangeSectionHandle: ViewModifier {
                         .onChanged(onChanged)
                         .onEnded { _ in onEnded() }
                     )
+                    .help(String(localized: "tooltip.dashboard.arrange.column"))
             }
         }
     }

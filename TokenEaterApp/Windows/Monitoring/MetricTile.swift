@@ -114,6 +114,13 @@ struct MetricTile: View {
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovered = hovering }
         }
+        .help(DashboardTooltips.lines(
+            DashboardTooltips.usage(
+                window: label, pct: pct, countdown: resetText, resetDate: resetDate,
+                windowDuration: windowDuration, hasNumbers: hasNumbers, lastNumbersDate: lastNumbersDate
+            ),
+            String(localized: "tooltip.dashboard.tile.flip")
+        ))
     }
 
     @ViewBuilder

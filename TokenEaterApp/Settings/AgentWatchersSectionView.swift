@@ -30,6 +30,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.overlayEnabled.toggle()
                     }
+                    .help(String(localized: "tooltip.settings.watchers.overlayToggle"))
                 }
 
                 styleGroup
@@ -79,6 +80,7 @@ struct AgentWatchersSectionView: View {
                         ) {
                             settingsStore.watcherDisplayMode = mode
                         }
+                        .help(displayModeHelp(mode))
                     }
                 }
 
@@ -94,6 +96,7 @@ struct AgentWatchersSectionView: View {
                         ) {
                             settingsStore.overlayTriggerZone = zone
                         }
+                        .help(String(localized: "tooltip.settings.watchers.trigger"))
                     }
                 }
 
@@ -109,6 +112,7 @@ struct AgentWatchersSectionView: View {
                         ) {
                             settingsStore.watcherScanInterval = interval
                         }
+                        .help(String(format: String(localized: "tooltip.settings.watchers.scanRate"), interval.rawValue))
                     }
                 }
 
@@ -124,6 +128,7 @@ struct AgentWatchersSectionView: View {
                         ) {
                             settingsStore.watcherVisibility = visibility
                         }
+                        .help(String(localized: "tooltip.settings.watchers.visibility"))
                     }
                 }
 
@@ -137,6 +142,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.overlayDockEffect.toggle()
                     }
+                    .help(String(localized: "tooltip.settings.watchers.dock"))
                     ClickChip(
                         label: String(localized: "settings.watchers.leftside"),
                         icon: "rectangle.lefthalf.filled",
@@ -145,6 +151,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.overlayLeftSide.toggle()
                     }
+                    .help(String(localized: "tooltip.settings.watchers.leftSide"))
                     ClickChip(
                         label: String(localized: "settings.watchers.animations"),
                         icon: "wand.and.sparkles",
@@ -153,6 +160,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.watcherAnimationsEnabled.toggle()
                     }
+                    .help(String(localized: "tooltip.settings.watchers.animations"))
                 }
                 .padding(.top, 4)
 
@@ -165,6 +173,7 @@ struct AgentWatchersSectionView: View {
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(.white.opacity(0.5))
                             .monospacedDigit()
+                            .help(String(format: String(localized: "tooltip.settings.watchers.size"), 110))
                         if abs(settingsStore.overlayScale - 1.1) > 0.01 {
                             Button {
                                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -184,6 +193,7 @@ struct AgentWatchersSectionView: View {
                             .font(.system(size: 9))
                             .foregroundStyle(.white.opacity(0.3))
                         TokenEaterSlider(value: $settingsStore.overlay.overlayScale, in: 0.6...1.6, step: 0.05)
+                            .help(String(format: String(localized: "tooltip.settings.watchers.size"), 110))
                         Image(systemName: "plus")
                             .font(.system(size: 9))
                             .foregroundStyle(.white.opacity(0.3))
@@ -191,6 +201,14 @@ struct AgentWatchersSectionView: View {
                 }
                 .padding(.top, 6)
             }
+        }
+    }
+
+    /// Tooltip of a display-mode chip: what each mode puts in a tile's title.
+    private func displayModeHelp(_ mode: WatcherDisplayMode) -> String {
+        switch mode {
+        case .branchPriority:   return String(localized: "settings.watchers.display.branchPriority.hint")
+        case .projectAndBranch: return String(localized: "settings.watchers.display.projectAndBranch.hint")
         }
     }
 
@@ -216,6 +234,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.watchersDetailedMode = false
                     }
+                    .help(String(localized: "tooltip.settings.watchers.legend.simple"))
                     BinaryChoiceChip(
                         label: String(localized: "settings.watchers.legend.detailed"),
                         icon: "circle.hexagongrid.fill",
@@ -223,6 +242,7 @@ struct AgentWatchersSectionView: View {
                     ) {
                         settingsStore.watchersDetailedMode = true
                     }
+                    .help(String(localized: "tooltip.settings.watchers.legend.detailed"))
                 }
 
                 Divider().opacity(0.12)
@@ -527,6 +547,7 @@ private struct TerminalSetupSheet: View {
                     .foregroundStyle(.white.opacity(0.5))
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.settings.close"))
         }
         .padding(.horizontal, 24)
         .padding(.top, 18)
@@ -583,6 +604,7 @@ private struct TerminalSetupSheet: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "tooltip.settings.watchers.copySnippet"))
             }
         }
     }

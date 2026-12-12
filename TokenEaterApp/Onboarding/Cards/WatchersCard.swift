@@ -58,6 +58,7 @@ struct WatchersCard: View {
         .toggleStyle(SwitchToggleStyle(tint: DS.Palette.brandPrimary))
         .controlSize(.mini)
         .labelsHidden()
+        .help(String(localized: "tooltip.onboarding.watchers.toggle"))
     }
 
     private var statusText: LocalizedStringResource {

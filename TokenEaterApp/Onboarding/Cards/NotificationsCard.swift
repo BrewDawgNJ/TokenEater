@@ -145,6 +145,7 @@ struct NotificationsCard: View {
             .toggleStyle(SwitchToggleStyle(tint: accent))
             .controlSize(.mini)
             .labelsHidden()
+            .help(String(localized: "tooltip.settings.notifications.enable"))
 
         case .authorized:
             Button {
@@ -175,6 +176,7 @@ struct NotificationsCard: View {
                     .overlay(Capsule().stroke(accent.opacity(0.32), lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.settings.notifications.openSettings"))
         }
     }
 

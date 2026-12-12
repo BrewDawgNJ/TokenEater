@@ -97,6 +97,7 @@ struct OnboardingHero: View {
                 .foregroundStyle(.white.opacity(0.5))
                 .monospacedDigit()
         }
+        .help(String(localized: "tooltip.onboarding.progress"))
     }
 
     private var finishButton: some View {
@@ -126,6 +127,7 @@ struct OnboardingHero: View {
         .buttonStyle(.plain)
         .disabled(!viewModel.canFinish)
         .opacity(viewModel.canFinish ? 1 : 0.55)
+        .help(viewModel.canFinish ? "" : String(localized: "tooltip.onboarding.finish.blocked"))
         .animation(DS.Motion.springSnap, value: viewModel.canFinish)
     }
 

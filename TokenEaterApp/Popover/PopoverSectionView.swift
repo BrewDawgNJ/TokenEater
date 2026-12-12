@@ -130,6 +130,7 @@ struct PopoverSectionView: View {
             }
             selectedElementID = nil
         }
+        .help(String(localized: "tooltip.popoverEditor.reset"))
     }
 
     // MARK: - Templates
@@ -203,6 +204,7 @@ struct PopoverSectionView: View {
             ) {
                 apply(template.composition)
             }
+            .help(String(format: String(localized: "tooltip.popoverEditor.userTemplate"), template.name))
             .contextMenu {
                 Button(role: .destructive) {
                     settingsStore.popoverUserTemplates.removeAll { $0.id == template.id }
@@ -222,6 +224,23 @@ struct PopoverSectionView: View {
             ) {
                 apply(template.composition)
             }
+            .help(templateHelp(template))
+        }
+    }
+
+    /// What a built-in template puts in the popover, for its card's tooltip.
+    private func templateHelp(_ template: PopoverBuiltinTemplate) -> String {
+        switch template {
+        case .classic:       return String(localized: "tooltip.popoverEditor.template.classic")
+        case .sessionsOnly:  return String(localized: "tooltip.popoverEditor.template.sessionsOnly")
+        case .weeklyOutlook: return String(localized: "tooltip.popoverEditor.template.weeklyOutlook")
+        case .compact:       return String(localized: "tooltip.popoverEditor.template.compact")
+        case .pace:          return String(localized: "tooltip.popoverEditor.template.pace")
+        case .focus:         return String(localized: "tooltip.popoverEditor.template.focus")
+        case .minimalist:    return String(localized: "tooltip.popoverEditor.template.minimalist")
+        case .fableFirst:    return String(localized: "tooltip.popoverEditor.template.fableFirst")
+        case .complete:      return String(localized: "tooltip.popoverEditor.template.complete")
+        case .sideBySide:    return String(localized: "tooltip.popoverEditor.template.sideBySide")
         }
     }
 
@@ -342,6 +361,7 @@ struct PopoverSectionView: View {
                 addButton(for: .quitButton)
             }
         }
+        .help(String(localized: "tooltip.popoverEditor.addElement"))
     }
 
     /// One provider's metrics then pacing elements, for one account when
@@ -542,6 +562,7 @@ private struct CustomStateCard: View {
             .scaleEffect(hovering ? 1.02 : 1.0)
         }
         .buttonStyle(.plain)
+        .help(String(localized: "tooltip.popoverEditor.saveCustom"))
         .onHover { h in withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { hovering = h } }
     }
 }
@@ -876,6 +897,7 @@ private struct ElementRow: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.35))
                     .frame(width: 14)
+                    .help(String(localized: "tooltip.popoverEditor.handle"))
 
                 Image(systemName: element.kind.symbolName)
                     .font(.system(size: 11, weight: .semibold))
@@ -887,6 +909,7 @@ private struct ElementRow: View {
                         if let account {
                             AccountDot(colorHex: account.colorHex, size: 7)
                                 .opacity(element.isHidden || account.isPaused ? 0.4 : 1)
+                                .help(String(format: String(localized: "tooltip.popoverEditor.account"), account.name))
                         }
                         KindLabel(
                             provider: element.kind.provider,
@@ -915,6 +938,7 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(visibilityHelp)
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
 
@@ -926,6 +950,9 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(canDisable
+                      ? String(localized: "tooltip.popoverEditor.delete")
+                      : String(localized: "tooltip.popoverEditor.lastVisible"))
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
             }
@@ -973,6 +1000,29 @@ private struct ElementRow: View {
         .animation(.easeInOut(duration: 0.15), value: isSelected)
     }
 
+    /// The eye button's tooltip: what a click does, or why it is greyed out.
+    private var visibilityHelp: String {
+        guard canDisable else { return String(localized: "tooltip.popoverEditor.lastVisible") }
+        return element.isHidden
+            ? String(localized: "tooltip.popoverEditor.show")
+            : String(localized: "tooltip.popoverEditor.hide")
+    }
+
+    /// What each style draws, for its menu item's tooltip.
+    private func styleHelp(_ style: PopoverElementStyle) -> String {
+        switch style {
+        case .gaugeRing: return String(localized: "tooltip.popoverEditor.style.gaugeRing")
+        case .chip:      return String(localized: "tooltip.popoverEditor.style.chip")
+        case .arc:       return String(localized: "tooltip.popoverEditor.style.arc")
+        case .bigText:   return String(localized: "tooltip.popoverEditor.style.bigText")
+        case .paceBar:   return String(localized: "tooltip.popoverEditor.style.paceBar")
+        case .paceTile:  return String(localized: "tooltip.popoverEditor.style.paceTile")
+        case .paceText:  return String(localized: "tooltip.popoverEditor.style.paceText")
+        // Kinds with one style get no menu, so these are never asked for.
+        case .utilityRow, .actionButton, .badge: return style.localizedLabel
+        }
+    }
+
     private var rowFill: Color {
         if isDragging { return Color.blue.opacity(0.12) }
         if isSelected { return Color.blue.opacity(0.08) }
@@ -996,6 +1046,7 @@ private struct ElementRow: View {
                         Text(style.localizedLabel)
                     }
                 }
+                .help(styleHelp(style))
             }
         } label: {
             EditorPickerLabel(caption: "editor.pick.style", value: element.style.localizedLabel)
@@ -1006,6 +1057,7 @@ private struct ElementRow: View {
         .tint(.secondary)
         .menuIndicator(.hidden)
         .fixedSize()
+        .help(String(localized: "tooltip.popoverEditor.pick.style"))
     }
 
     private var widthPicker: some View {

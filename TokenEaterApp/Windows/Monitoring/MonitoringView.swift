@@ -1088,6 +1088,7 @@ struct MonitoringView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
+            .help(String(localized: "tooltip.dashboard.arrange.done"))
         } else {
             Button {
                 withAnimation(reduceMotion ? nil : DS.Motion.glide) { arrange.isArranging = true }
@@ -1284,6 +1285,16 @@ struct MonitoringView: View {
         // A card that changes window (a choice, or the plan losing its
         // session window) shows its new front, not the old window's back.
         .onChange(of: window) { _, _ in heroFlipped = false }
+        // In words: the window, its usage and reset, its pace, and the two
+        // gestures the card does not show.
+        .help(DashboardTooltips.lines(
+            DashboardTooltips.usage(
+                window: window.localizedLabel, pct: pct, countdown: resetText, resetDate: resetDate,
+                windowDuration: window.duration, hasNumbers: hasNumbers, lastNumbersDate: lastNumbers
+            ),
+            DashboardTooltips.pace(pacing),
+            String(localized: hasBack ? "tooltip.dashboard.hero.flip" : "tooltip.dashboard.hero.menu")
+        ))
     }
 
     @ViewBuilder
@@ -1384,6 +1395,7 @@ struct MonitoringView: View {
                 )
                 .frame(maxWidth: .infinity)
                 .frame(height: 92)
+                .help(String(localized: "tooltip.dashboard.heroBack.graph"))
             } else {
                 Spacer(minLength: 0)
                 Text(String(localized: "dashboard.hero.back.noPacing"))
@@ -1448,6 +1460,7 @@ struct MonitoringView: View {
             }
         }
         .frame(width: compact ? 84 : 160, height: 160)
+        .help(String(localized: "tooltip.dashboard.heroBack.live"))
     }
 
     private func statValue(label: String, value: String, color: Color) -> some View {
@@ -1678,6 +1691,7 @@ struct MonitoringView: View {
                 .stroke(tint.opacity(0.2), lineWidth: 1)
         )
         .dsShadow(DS.Shadow.subtle)
+        .help(DashboardTooltips.pacingCard(label: label, pacing: pacing))
     }
 
     /// "back to 0% in 3d 14h" while ahead of pace, nil at or under it.
@@ -1805,11 +1819,13 @@ struct MonitoringView: View {
         var pills: [DashboardPill] = []
         if let value = Self.claudeTier(of: usageStore) {
             pills.append(DashboardPill(id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
-                                       value: value, tint: DS.Palette.accentStats))
+                                       value: value, tint: DS.Palette.accentStats,
+                                       help: String(format: String(localized: "tooltip.dashboard.pill.tier"), value)))
         }
         if let org = usageStore.organizationName {
             pills.append(DashboardPill(id: "org", icon: "building.2.fill", label: String(localized: "dashboard.org"),
-                                       value: org, tint: DS.Palette.accentHistory))
+                                       value: org, tint: DS.Palette.accentHistory,
+                                       help: String(format: String(localized: "tooltip.dashboard.pill.org"), org)))
         }
         return pills
     }
@@ -1892,7 +1908,7 @@ private struct DashboardPlanBadge: View {
                             .stroke(tint.opacity(0.45), lineWidth: 0.6)
                     )
             )
-            .help(plan)
+            .help(String(format: String(localized: "tooltip.dashboard.plan"), plan))
     }
 }
 

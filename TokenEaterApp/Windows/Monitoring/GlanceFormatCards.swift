@@ -105,6 +105,11 @@ struct GlanceTileCard: View {
         )
         .modifier(GlanceCardChrome(accent: accent))
         .accessibilityElement(children: .combine)
+        .help(DashboardTooltips.usage(
+            window: tile.label, pct: tile.pct, countdown: tile.resetText, resetDate: tile.resetDate,
+            windowDuration: tile.windowDuration, hasNumbers: tile.hasNumbers,
+            lastNumbersDate: tile.lastNumbersDate
+        ))
     }
 }
 
@@ -140,5 +145,6 @@ struct GlancePacingCard: View {
         )
         .modifier(GlanceCardChrome(accent: tint))
         .accessibilityElement(children: .combine)
+        .help(DashboardTooltips.pacingCard(label: label, pacing: pacing))
     }
 }

@@ -78,6 +78,7 @@ struct PopoverErrorBanner: View {
             if let account = namedAccount {
                 HStack(spacing: 5) {
                     AccountDot(colorHex: account.colorHex, size: 7)
+                        .help(String(format: String(localized: "tooltip.popover.accountDot"), account.name))
                     Text(account.name)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.75))
@@ -122,6 +123,7 @@ struct PopoverErrorBanner: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
+                .help(usageStore.authFailureHint ?? String(localized: "error.banner.reauth.hint"))
             Spacer(minLength: 8)
             Button {
                 Task { await usageStore.reauthenticate() }
@@ -135,6 +137,7 @@ struct PopoverErrorBanner: View {
                     .clipShape(Capsule())
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.popover.error.reauthorize"))
         }
     }
 
@@ -162,6 +165,7 @@ struct PopoverErrorBanner: View {
             }
             Spacer(minLength: 8)
         }
+        .help(String(localized: "tooltip.popover.error.waiting"))
     }
 
     /// What `waitingContent` turns into once the login has been expired for
@@ -201,6 +205,7 @@ struct PopoverErrorBanner: View {
                 usageStore.handleTokenChange()
                 Task { await usageStore.refresh(force: true) }
             }
+            .help(String(localized: "tooltip.popover.error.retry"))
             CopyDiagnosticButton()
         }
         .padding(.top, 2)
@@ -227,6 +232,7 @@ struct PopoverErrorBanner: View {
                 usageStore.handleTokenChange()
                 Task { await usageStore.refresh(force: true) }
             }
+            .help(String(localized: "tooltip.popover.error.retry"))
             CopyDiagnosticButton()
             Button {
                 if let url = URL(string: "https://github.com/anthropics/claude-code/issues/31637") {
@@ -246,6 +252,7 @@ struct PopoverErrorBanner: View {
                 .clipShape(Capsule())
             }
             .buttonStyle(.plain)
+            .help(String(localized: "tooltip.popover.error.learnMore"))
         }
         .padding(.top, 2)
     }
@@ -261,6 +268,7 @@ struct PopoverErrorBanner: View {
             ) {
                 Task { await usageStore.refresh(force: true) }
             }
+            .help(String(localized: "tooltip.popover.error.retry"))
             CopyDiagnosticButton()
         }
         .padding(.top, 2)
@@ -334,6 +342,7 @@ struct CopyDiagnosticButton: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .help(String(localized: "tooltip.popover.error.copyDiagnostic"))
     }
 }
 
@@ -369,6 +378,9 @@ struct PopoverWatchersToggle: View {
             )
         }
         .buttonStyle(.plain)
+        .help(settingsStore.overlayEnabled
+              ? String(localized: "tooltip.popover.watchers.hide")
+              : String(localized: "tooltip.popover.watchers.show"))
     }
 }
 
@@ -386,10 +398,20 @@ struct PopoverTimestamp: View {
         Text(displayText)
             .font(.system(size: 10))
             .foregroundStyle(.white.opacity(0.3))
+            .help(exactTimeHelp)
             .frame(maxWidth: .infinity)
             .onAppear { refreshText() }
             .onReceive(timer) { _ in refreshText() }
             .onChange(of: usageStore.lastUpdate) { _, _ in refreshText() }
+    }
+
+    /// The tooltip: the exact date and time behind "5 minutes ago".
+    private var exactTimeHelp: String {
+        guard let date = usageStore.lastUpdate else {
+            return String(localized: "tooltip.popover.timestamp.never")
+        }
+        return String(format: String(localized: "error.banner.lastupdate"),
+                      date.formatted(date: .abbreviated, time: .shortened))
     }
 
     private var displayText: String {
@@ -427,6 +449,7 @@ struct PopoverOpenButton: View {
             .overlay(Capsule().stroke(.white.opacity(0.15), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+        .help(String(localized: "tooltip.popover.open"))
     }
 }
 
@@ -495,6 +518,28 @@ struct PopoverPacingRow: View {
                 .frame(width: 48, alignment: .trailing)
             }
         }
+        .help(pacing.popoverHelpText(label: label))
+    }
+}
+
+// MARK: - Pace tooltip
+
+extension PacingResult {
+    /// The tooltip of a popover pace cell: what was used, where an even burn
+    /// would be by now, and the gap the cell prints. Here rather than in each
+    /// cell so the bar, tile and text styles word it alike. The expected
+    /// figure is derived from the two the popover shows, so the three always
+    /// add up on screen.
+    func popoverHelpText(label: String) -> String {
+        let used = Int(actualUsage.rounded())
+        let gap = Int(delta)
+        if gap > 0 {
+            return String(format: String(localized: "tooltip.popover.pace.ahead"), label, used, used - gap, gap)
+        }
+        if gap < 0 {
+            return String(format: String(localized: "tooltip.popover.pace.under"), label, used, used - gap, -gap)
+        }
+        return String(format: String(localized: "tooltip.popover.pace.even"), label, used)
     }
 }
 

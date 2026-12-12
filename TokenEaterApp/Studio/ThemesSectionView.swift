@@ -179,7 +179,20 @@ struct ThemesSectionView: View {
             )
         }
         .buttonStyle(.plain)
+        .help(presetHelp(key))
         .animation(DS.Motion.springSnap, value: isSelected)
+    }
+
+    /// What a preset looks like, for the tooltip of its card.
+    private func presetHelp(_ key: String) -> String {
+        switch key {
+        case "default":    return String(localized: "tooltip.studio.theme.preset.default")
+        case "monochrome": return String(localized: "tooltip.studio.theme.preset.monochrome")
+        case "neon":       return String(localized: "tooltip.studio.theme.preset.neon")
+        case "pastel":     return String(localized: "tooltip.studio.theme.preset.pastel")
+        case "custom":     return String(localized: "tooltip.studio.theme.preset.custom")
+        default:           return String(localized: "tooltip.studio.theme.preset.other")
+        }
     }
 
     // MARK: - Middle cards
@@ -199,6 +212,7 @@ struct ThemesSectionView: View {
                     .toggleStyle(.switch)
                     .tint(DS.Palette.accentStudio)
                     .labelsHidden()
+                    .help(String(localized: "tooltip.studio.theme.glow"))
             }
         }
     }
@@ -208,11 +222,17 @@ struct ThemesSectionView: View {
             VStack(alignment: .leading, spacing: 8) {
                 cardLabel(String(localized: "settings.theme.colors"))
                 themeColorRow("settings.theme.gauge.normal", hex: $themeStore.customTheme.gaugeNormal)
+                    .help(String(localized: "tooltip.studio.theme.color.gaugeNormal"))
                 themeColorRow("settings.theme.gauge.warning", hex: $themeStore.customTheme.gaugeWarning)
+                    .help(String(localized: "tooltip.studio.theme.color.gaugeWarning"))
                 themeColorRow("settings.theme.gauge.critical", hex: $themeStore.customTheme.gaugeCritical)
+                    .help(String(localized: "tooltip.studio.theme.color.gaugeCritical"))
                 themeColorRow("settings.theme.pacing.chill", hex: $themeStore.customTheme.pacingChill)
+                    .help(String(localized: "tooltip.studio.theme.color.pacingChill"))
                 themeColorRow("settings.theme.pacing.ontrack", hex: $themeStore.customTheme.pacingOnTrack)
+                    .help(String(localized: "tooltip.studio.theme.color.pacingOnTrack"))
                 themeColorRow("settings.theme.pacing.hot", hex: $themeStore.customTheme.pacingHot)
+                    .help(String(localized: "tooltip.studio.theme.color.pacingHot"))
             }
         }
     }
@@ -226,6 +246,7 @@ struct ThemesSectionView: View {
                 themeStore.menuBarMonochrome = false
             }
         }
+        .help(String(localized: "tooltip.studio.theme.reset"))
     }
 
     // MARK: - Live preview
@@ -250,9 +271,13 @@ struct ThemesSectionView: View {
                 .foregroundStyle(.white.opacity(0.4))
             VStack(spacing: 8) {
                 pacingRow(color: theme.pacingColor(for: .chill), fraction: 0.35)
+                    .help(String(localized: "tooltip.studio.theme.preview.pacing.chill"))
                 pacingRow(color: theme.pacingColor(for: .onTrack), fraction: 0.55)
+                    .help(String(localized: "tooltip.studio.theme.preview.pacing.onTrack"))
                 pacingRow(color: theme.pacingColor(for: .warning), fraction: 0.78)
+                    .help(String(localized: "tooltip.studio.theme.preview.pacing.warning"))
                 pacingRow(color: theme.pacingColor(for: .hot), fraction: 0.95)
+                    .help(String(localized: "tooltip.studio.theme.preview.pacing.hot"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -282,6 +307,7 @@ struct ThemesSectionView: View {
                 .foregroundStyle(color)
         }
         .frame(width: 58, height: 58)
+        .help(String(format: String(localized: "tooltip.studio.theme.preview.gauge"), pct))
     }
 
     private func pacingRow(color: Color, fraction: CGFloat) -> some View {

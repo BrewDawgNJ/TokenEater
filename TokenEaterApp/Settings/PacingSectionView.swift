@@ -42,6 +42,7 @@ struct PacingSectionView: View {
                                         .foregroundStyle(.white.opacity(0.55))
                                 }
                                 .buttonStyle(.plain)
+                                .help(String(localized: "settings.smartcolor.popover.title"))
                                 .popover(isPresented: $showSmartColorPopover, arrowEdge: .bottom) {
                                     smartColorInfoPopover
                                         .background(DS.Palette.bgElevated)
@@ -58,6 +59,7 @@ struct PacingSectionView: View {
                             .toggleStyle(.switch)
                             .tint(DS.Palette.accentSettings)
                             .labelsHidden()
+                            .help(String(localized: "tooltip.settings.pacing.smartColor"))
                     }
 
                     if settingsStore.smartColorEnabled {
@@ -73,7 +75,9 @@ struct PacingSectionView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         cardLabel(String(localized: "settings.theme.thresholds"))
                         thresholdSlider(label: String(localized: "settings.theme.warning"), value: $warningSlider, range: 10...90)
+                            .help(String(format: String(localized: "tooltip.settings.pacing.threshold.warning"), Int(warningSlider)))
                         thresholdSlider(label: String(localized: "settings.theme.critical"), value: $criticalSlider, range: 15...95)
+                            .help(String(format: String(localized: "tooltip.settings.pacing.threshold.critical"), Int(criticalSlider)))
 
                         Text(String(localized: "settings.theme.thresholds.hint"))
                             .font(.system(size: 11))
@@ -98,6 +102,7 @@ struct PacingSectionView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     cardLabel(String(localized: "settings.pacing.margin"))
                     thresholdSlider(label: String(localized: "settings.pacing.margin.value"), value: $marginSlider, range: 5...30)
+                        .help(String(format: String(localized: "tooltip.settings.pacing.margin"), Int(marginSlider)))
                     pacingZonesPreview
                     Text(String(localized: "settings.pacing.margin.hint"))
                         .font(.system(size: 11))
@@ -153,6 +158,7 @@ struct PacingSectionView: View {
                                 .foregroundStyle(.white.opacity(0.55))
                         }
                         .buttonStyle(.plain)
+                        .help(String(localized: "tooltip.settings.pacing.workweekInfo"))
                         .popover(isPresented: $showWorkweekPopover, arrowEdge: .bottom) {
                             workweekInfoPopover
                                 .background(DS.Palette.bgElevated)
@@ -179,6 +185,7 @@ struct PacingSectionView: View {
                         Toggle("", isOn: $settingsStore.pacing.hoursEnabled)
                             .labelsHidden()
                             .toggleStyle(.switch)
+                            .help(String(localized: "tooltip.settings.pacing.hours"))
                     }
                     if settingsStore.pacingHoursEnabled {
                         HStack(spacing: 10) {
@@ -297,6 +304,19 @@ struct PacingSectionView: View {
                 .foregroundStyle(selected ? DS.Palette.brandPrimary : Color.white.opacity(0.5))
         }
         .buttonStyle(.plain)
+        .help(dayHelp(day, selected: selected))
+    }
+
+    /// Tooltip of a day chip: the weekday's full name behind its one-letter
+    /// symbol, whether it counts, and why the last active day cannot go.
+    private func dayHelp(_ day: Int, selected: Bool) -> String {
+        let name = Calendar.current.weekdaySymbols[day - 1]
+        guard selected else {
+            return String(format: String(localized: "tooltip.settings.pacing.day.off"), name)
+        }
+        return settingsStore.pacingActiveDays.count > 1
+            ? String(format: String(localized: "tooltip.settings.pacing.day.on"), name)
+            : String(format: String(localized: "tooltip.settings.pacing.day.last"), name)
     }
 
     /// Toggles a day on/off, keeping at least one active day so the pacing
@@ -627,6 +647,17 @@ struct PacingSectionView: View {
                         .stroke(color.opacity(0.45), lineWidth: 0.6)
                 )
         )
+        .help(zoneHelp(zone))
+    }
+
+    /// Tooltip of a pacing zone chip: what being in that zone means.
+    private func zoneHelp(_ zone: PacingZone) -> String {
+        switch zone {
+        case .chill:   return String(localized: "tooltip.settings.pacing.zone.chill")
+        case .onTrack: return String(localized: "tooltip.settings.pacing.zone.onTrack")
+        case .warning: return String(localized: "tooltip.settings.pacing.zone.warning")
+        case .hot:     return String(localized: "tooltip.settings.pacing.zone.hot")
+        }
     }
 
     private func themePreviewGauge(pct: Double, label: String) -> some View {
