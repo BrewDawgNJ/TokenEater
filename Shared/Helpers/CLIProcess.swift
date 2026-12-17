@@ -39,7 +39,12 @@ enum CLIProcess {
         task.arguments = arguments
         task.environment = environment(extra)
         task.standardInput = FileHandle.nullDevice
+        return run(task, timeout: timeout)
+    }
 
+    /// Keep the caller's command, environment and stdin intact. Only the
+    /// exit notification, watchdog and output pipes are shared.
+    static func run(_ task: Process, timeout: TimeInterval) -> Outcome {
         let stdout = Pipe()
         let stderr = Pipe()
         task.standardOutput = stdout

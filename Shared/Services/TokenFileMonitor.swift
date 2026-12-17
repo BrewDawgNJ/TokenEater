@@ -47,6 +47,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     private var owners: [URL: Owner]
     private var watchedFiles: [URL] { Array(owners.keys) }
     private var isMonitoring = false
+    private var museChecksInFlight = 0
     private var sources: [URL: DispatchSourceFileSystemObject] = [:]
     private var fingerprints: [URL: Fingerprint] = [:]
     private var pending: [Owner: DispatchWorkItem] = [:]
@@ -106,6 +107,24 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     }
 
     deinit { stopMonitoring() }
+
+    /// Scope a usage check to the same monitor that observes Muse's login file.
+    func withMuseUsage<T>(_ run: () throws -> T) rethrows -> T {
+        // Process any earlier login before the check, then sample again
+        // before leaving. Directory events can arrive after the CLI exits.
+        // Never hold the monitor queue while waiting for the child.
+        queue.sync {
+            if isMonitoring { emitChanges(for: [museAuthURL: .muse]) }
+            museChecksInFlight += 1
+        }
+        defer {
+            queue.sync {
+                if isMonitoring { emitChanges(for: [museAuthURL: .muse]) }
+                museChecksInFlight -= 1
+            }
+        }
+        return try run()
+    }
 
     // MARK: - TokenFileMonitorProtocol
 
@@ -212,11 +231,18 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
         if reconcileWatches() { emitChanges() }
     }
 
-    private func emitChanges() {
-        for (file, owner) in owners {
+    private func emitChanges(for files: [URL: Owner]? = nil) {
+        for (file, owner) in files ?? owners {
             let current = fingerprint(file)
-            guard current != fingerprints[file] else { continue }
+            let previous = fingerprints[file]
+            guard current != previous else { continue }
             fingerprints[file] = current
+            // Muse rewrites an existing login record during usage checks.
+            // Consume that fingerprint without forcing a new check. Always
+            // report creation and removal, and retain pending login events.
+            if owner == .muse, museChecksInFlight > 0, previous != nil, current != nil {
+                continue
+            }
             pending[owner]?.cancel()
             let work: DispatchWorkItem
             switch owner {

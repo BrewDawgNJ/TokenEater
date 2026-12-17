@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var historyWidgetStore: HistoryWidgetStore!
     var codexStore: CodexUsageStore!
     var museStore: MuseUsageStore!
+    var tokenFileMonitor: TokenFileMonitor!
     var antigravityStore: AntigravityUsageStore!
     var usageStore: UsageStore!
     var themeStore: ThemeStore!
@@ -58,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateStore: updateStore,
             sessionStore: sessionStore,
             vendorStatusStore: vendorStatusStore,
-            accountsStore: accountsStore
+            accountsStore: accountsStore,
+            tokenFileMonitor: tokenFileMonitor
         )
         // Apply persisted watcher scan settings before the first tick uses them.
         sessionStore.setScanInterval(settingsStore.watcherScanInterval.seconds)
@@ -158,7 +160,13 @@ struct TokenEaterApp: App {
 
         self.historyWidgetStore = HistoryWidgetStore()
         self.codexStore = CodexUsageStore()
-        self.museStore = MuseUsageStore()
+        let monitor = TokenFileMonitor()
+        let museClient = MuseCLIClient(runner: { executable, arguments, timeout in
+            try monitor.withMuseUsage {
+                try MuseCLIClient.runProcess(executable: executable, arguments: arguments, timeout: timeout)
+            }
+        })
+        self.museStore = MuseUsageStore(repository: MuseUsageRepository(client: museClient))
         self.antigravityStore = AntigravityUsageStore()
         // The main account's store reads the folder the user chose for it,
         // `~/.claude` unless they chose another one (#294).
@@ -190,6 +198,7 @@ struct TokenEaterApp: App {
         appDelegate.historyWidgetStore = historyWidgetStore
         appDelegate.codexStore = codexStore
         appDelegate.museStore = museStore
+        appDelegate.tokenFileMonitor = monitor
         appDelegate.antigravityStore = antigravityStore
         appDelegate.usageStore = usageStore
         appDelegate.themeStore = themeStore

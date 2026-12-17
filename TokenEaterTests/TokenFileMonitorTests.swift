@@ -46,6 +46,76 @@ struct TokenFileMonitorTests {
         #expect(claudeEvents.value == 0)
     }
 
+    @Test("Muse checks cannot trigger themselves, even on failure, but external logins still refresh")
+    func museUsageWrites() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let auth = home.appendingPathComponent("auth.json")
+        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home,
+                                       codexHomeURL: home.appendingPathComponent(".codex"), museAuthURL: auth)
+        let events = Events()
+        let subscription = monitor.museAuthChanged.sink { events.record() }
+        defer { subscription.cancel(); monitor.stopMonitoring() }
+        monitor.startMonitoring()
+        try Data("login".utf8).write(to: auth, options: .atomic)
+        try await waitForEvent(events, count: 1)
+
+        try monitor.withMuseUsage {
+            try Data("usage".utf8).write(to: auth, options: .atomic)
+        }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(events.value == 1)
+        enum Failure: Error { case failed }
+        #expect(throws: Failure.failed) {
+            try monitor.withMuseUsage {
+                try Data("failed check".utf8).write(to: auth, options: .atomic)
+                throw Failure.failed
+            }
+        }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(events.value == 1)
+
+        // An ordinary replacement after the check must still wake the store.
+        try Data("new login".utf8).write(to: auth, options: .atomic)
+        try await waitForEvent(events, count: 2)
+        try monitor.withMuseUsage { try FileManager.default.removeItem(at: auth) }
+        try await waitForEvent(events, count: 3)
+        try monitor.withMuseUsage { try Data("login".utf8).write(to: auth, options: .atomic) }
+        try await waitForEvent(events, count: 4)
+    }
+
+    @Test("Pending login survives nested checks and suppression lasts to the outer exit")
+    func pendingLogin() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let auth = home.appendingPathComponent("auth.json")
+        try Data("initial".utf8).write(to: auth)
+        let monitor = TokenFileMonitor(debounceInterval: 0.3, homeDirectory: home,
+                                       codexHomeURL: home.appendingPathComponent(".codex"), museAuthURL: auth)
+        let events = Events()
+        let subscription = monitor.museAuthChanged.sink { events.record() }
+        defer { subscription.cancel(); monitor.stopMonitoring() }
+        monitor.startMonitoring()
+        try Data("outside".utf8).write(to: auth, options: .atomic)
+        try monitor.withMuseUsage {
+            #expect(events.value == 0)
+            try Data("inside".utf8).write(to: auth, options: .atomic)
+        }
+        try await waitForEvent(events, count: 1)
+        try monitor.withMuseUsage {
+            try monitor.withMuseUsage {
+                try Data("inner".utf8).write(to: auth, options: .atomic)
+            }
+            try Data("outer".utf8).write(to: auth, options: .atomic)
+        }
+        try await Task.sleep(for: .milliseconds(650))
+        #expect(events.value == 1)
+        try Data("outside again".utf8).write(to: auth, options: .atomic)
+        try await waitForEvent(events, count: 2)
+    }
+
     @Test("an initially missing Codex directory is discovered without restarting")
     func firstLogin() async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

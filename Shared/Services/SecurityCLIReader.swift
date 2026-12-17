@@ -84,38 +84,28 @@ final class SecurityCLIReader: SecurityCLIReaderProtocol, @unchecked Sendable {
         if let account { arguments += ["-a", account] }
         arguments.append("-w")
         task.arguments = arguments
+        return Self.runSecurity(task)
+    }
 
-        let stdout = Pipe()
-        let stderr = Pipe()
-        task.standardOutput = stdout
-        task.standardError = stderr
-
-        do {
-            try task.run()
-        } catch {
-            logger.info("security launch failed: \(error.localizedDescription, privacy: .public)")
+    /// Separate the configured command from process I/O so tests can run a
+    /// local child without invoking security or querying the Keychain.
+    static func runSecurity(_ task: Process) -> Result<String, KeychainReadFailure> {
+        // A Keychain prompt can outlive the read (#217). Keep the three-second
+        // watchdog without leaving a dispatch worker waiting for a missed exit.
+        let data: Data
+        switch CLIProcess.run(task, timeout: 3) {
+        case .launchFailed(let message):
+            logger.info("security launch failed: \(message, privacy: .public)")
             return .failure(.launchFailed)
-        }
-        // Guard against a hung child. On macOS 26 the spawned `security` process
-        // can block indefinitely on Keychain authorization when launched by a
-        // headless (LSUIElement) GUI app, so waitUntilExit() never returns and a
-        // caller on the main thread beachballs (see #217). Wait on a background
-        // thread with a 3s timeout, then fall through to the next source.
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            task.waitUntilExit()
-            done.signal()
-        }
-        if done.wait(timeout: .now() + 3) == .timedOut {
-            task.terminate()
+        case .timedOut:
             logger.info("security read timed out after 3s; falling through to next source")
             return .failure(.timedOut)
+        case .finished(let output):
+            guard output.exitCode == 0 else {
+                return .failure(failure(forExitCode: output.exitCode))
+            }
+            data = output.stdout
         }
-        guard task.terminationStatus == 0 else {
-            return .failure(Self.failure(forExitCode: task.terminationStatus))
-        }
-
-        let data = stdout.fileHandleForReading.readDataToEndOfFile()
         guard let raw = String(data: data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else {
