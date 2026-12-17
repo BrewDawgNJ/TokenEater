@@ -42,6 +42,16 @@ struct SecurityCLIReaderTests {
         #expect(SecurityCLIReader.runSecurity(child) == .failure(.timedOut))
     }
 
+    @Test("Real helper failures distinguish absence from refusal")
+    func processExitCodes() {
+        for (code, failure) in [(44, KeychainReadFailure.notFound), (45, .accessDenied)] {
+            let child = Process()
+            child.executableURL = URL(fileURLWithPath: "/bin/sh")
+            child.arguments = ["-c", "exit " + String(code)]
+            #expect(SecurityCLIReader.runSecurity(child) == .failure(failure))
+        }
+    }
+
     @Test("Valid Claude Code OAuth blob -> accessToken")
     func validBlob() {
         let raw = """
