@@ -62,12 +62,16 @@ Before merge, revise the branch or leave the PR open. After merge, revert throug
 
 ## Build notes
 
+- Approval of the goal leaves Open item 1 undecided. A simultaneous switch skips the backoff reset. During repeated failures the wait can reach hours.
+- A manual refresh requests new data. If Muse answers with no usage yet, old numbers can remain visible. A result from the old account may also prompt alerts before a switch is recognized (MuseUsageStore.swift lines 311–326 and 352–379).
+- After a developer install, check that a real Muse poll does not write again after the CLI exits. Confirm there is no three-second loop.
+- A helper ignoring termination is a separate case. Keep the claim limited to the missed-exit leak.
 - Exercise pending events, overlapping checks and exit codes 44 and 45. Preserve the login file content boundary.
 - The app must inject the same monitor into the runner and the status bar controller.
 
 ## Reviews
 
-Base ca3ff0e425155a7ea1ba91aa8b155842a31d7039. Plan review pending. Register to follow in `docs/provider-refresh-plan-reviews.md`.
+Base ca3ff0e425155a7ea1ba91aa8b155842a31d7039. Round 1 reviewed 0afce0d. Claude and Codex approved with advisories. Seven build notes, zero blockers. Developer decision pending. See `docs/provider-refresh-plan-reviews.md`.
 
 ## Delegation
 
@@ -75,4 +79,4 @@ Bounded implementation. Codex built the candidate before the timing issue surfac
 
 ## Outcome
 
-On December 16 the baseline passed 1,493 tests. The new tests failed on the old behavior at 90b6a8d. At b3370f6 the Release build and 1,497 tests passed with Xcode 27.3. Xcode 16.4 was unavailable. The next step is plan review and developer approval of the timing decision.
+On December 16 the baseline passed 1,493 tests. The new tests failed on the old behavior at 90b6a8d. At b3370f6 the Release build and 1,497 tests passed with Xcode 27.3. The GitHub merge at 7f55cdb and the tested commit shared tree c89d8a9b3045b79d292c77e1bae7864e6b90e756. Xcode 16.4 was unavailable. The next step is developer approval of the timing decision.
