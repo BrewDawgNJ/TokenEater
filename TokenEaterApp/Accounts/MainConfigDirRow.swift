@@ -87,6 +87,7 @@ struct MainConfigDirSheet: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
+                .help(String(localized: "tooltip.accounts.mainFolder.close"))
             }
             .padding(.horizontal, DS.Spacing.lg)
             .padding(.top, 18)
@@ -169,12 +170,16 @@ struct MainConfigDirSheet: View {
                 .foregroundStyle(DS.Palette.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .help(ClaudeConfigDirResolver.displayPath(path, home: home))
             Spacer(minLength: 0)
             Text(isCustom
                  ? String(localized: "accounts.mainFolder.custom")
                  : String(localized: "accounts.mainFolder.default"))
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(DS.Palette.textTertiary)
+                .help(isCustom
+                      ? String(localized: "tooltip.accounts.mainFolder.custom")
+                      : String(localized: "tooltip.accounts.mainFolder.default"))
         }
         .padding(10)
         .background(
@@ -224,6 +229,7 @@ struct MainConfigDirSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(applyingPath != nil)
+        .help(String(format: String(localized: "tooltip.accounts.mainFolder.pick"), candidate.displayPath))
     }
 
     // MARK: - Actions

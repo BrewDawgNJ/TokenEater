@@ -23,6 +23,10 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
 
+    /// The window to draw instead of the glance one: a small card's window
+    /// that an arrangement put in the top row, by its id.
+    var showing: String? = nil
+
     @State private var hovering = false
 
     /// The shortest window the plan actually has, unless the user pinned one.
@@ -34,7 +38,8 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
     /// the case the old rule existed for, a Pro plan with no 5-hour window at
     /// all, because shortest-available then simply means weekly.
     private var window: RateWindowSnapshot? {
-        WindowHeroCard.heroWindow(of: store, pinned: settingsStore.heroWindow(for: store.provider))
+        if let showing, let match = store.windows.first(where: { $0.id == showing }) { return match }
+        return WindowHeroCard.heroWindow(of: store, pinned: settingsStore.heroWindow(for: store.provider))
     }
 
     /// A reset instant already in the past is not a countdown. Claude's card
@@ -86,7 +91,12 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
             zone: window?.pacing?.zone,
             resetText: isResetPending ? (window?.relativeReset ?? "") : "",
             resetDate: isResetPending ? window?.resetDate : nil,
-            name: settingsStore.providerIdentities.customName(store.provider)
+            name: settingsStore.providerIdentities.customName(store.provider),
+            limitReached: window.map { hero in
+                RateWindowSnapshot.limitMarked(
+                    windows: store.windows, hero: hero, limitReached: store.limitReached
+                ).contains(hero.id)
+            } ?? false
         )
         .padding(DS.Spacing.lg)
         .frame(height: 200)
@@ -123,10 +133,26 @@ struct WindowHeroCard<Store: WindowedUsageStore & ObservableObject>: View {
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(settingsStore.providerIdentities.name(for: store.provider)) \(window?.label ?? "") \(pct)%"))
+        .help(tooltip)
     }
 }
 
 extension WindowHeroCard {
+    /// The window in words: its usage and reset, its pace, and, on the
+    /// glance card itself, the right-click that picks another window.
+    private var tooltip: String {
+        guard let window else { return String(localized: "codex.hero.noWindow") }
+        return DashboardTooltips.lines(
+            DashboardTooltips.usage(
+                window: window.kind.heroLabel(for: window.windowDuration), pct: window.pct,
+                countdown: window.relativeReset, resetDate: window.resetDate,
+                windowDuration: window.windowDuration
+            ),
+            DashboardTooltips.pace(window.pacing),
+            showing == nil && store.windows.count > 1 ? String(localized: "tooltip.dashboard.hero.menu") : nil
+        )
+    }
+
     /// The window the glance card shows: the pinned one if the plan has it,
     /// else the shortest. Shared with the dashboard grid, which skips it.
     static func heroWindow(of store: any WindowedUsageStore, pinned: String?) -> RateWindowSnapshot? {

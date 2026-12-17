@@ -50,6 +50,7 @@ struct StudioIntroBubble: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .help(String(localized: "tooltip.studio.intro.dismiss"))
                 }
 
                 Text(String(localized: "studio.intro.text"))

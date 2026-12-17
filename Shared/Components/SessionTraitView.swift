@@ -113,6 +113,46 @@ struct SessionTraitView: View {
         }
     }
 
+    // MARK: - Tooltips
+
+    /// What the state label and its colour mean, in the words of the status
+    /// legend in Settings.
+    private var stateHelp: String {
+        if isDetailed {
+            switch session.state {
+            case .idle: return String(localized: "settings.watchers.idle")
+            case .thinking: return String(localized: "settings.watchers.thinking")
+            case .toolExec: return String(localized: "settings.watchers.executing")
+            case .waiting: return String(localized: "settings.watchers.waiting")
+            case .subagent: return String(localized: "settings.watchers.subagent")
+            case .compacting: return String(localized: "settings.watchers.compacting")
+            }
+        } else {
+            switch session.state {
+            case .idle, .waiting: return String(localized: "settings.watchers.simple.idle")
+            case .thinking, .toolExec, .subagent, .compacting: return String(localized: "settings.watchers.simple.working")
+            }
+        }
+    }
+
+    /// How full the context window is, for the bar that draws it. The state's
+    /// meaning until the session has usage to show.
+    private var contextHelp: String {
+        guard let fraction = session.contextFraction,
+              let tokens = session.contextTokens,
+              let capacity = session.contextMax else { return stateHelp }
+        return String(
+            format: String(localized: "tooltip.overlay.context"),
+            Int((fraction * 100).rounded()), tokens.formatted(), capacity.formatted()
+        )
+    }
+
+    /// The name behind the account dot. Empty, so no tooltip, when the
+    /// account is unknown.
+    private var accountName: String {
+        settingsStore.claudeAccount(session.account ?? .main)?.name ?? ""
+    }
+
     // MARK: - Style-dependent properties
 
     private var fontDesign: Font.Design {
@@ -337,6 +377,7 @@ struct SessionTraitView: View {
                 .frame(maxWidth: .infinity)
             }
             .frame(width: barWidth)
+            .help(contextHelp)
         case .neon:
             EmptyView()
         }
@@ -364,6 +405,7 @@ struct SessionTraitView: View {
             .padding(.horizontal, 2)
             .padding(.bottom, 1)
             .opacity(min(1, max(0.4, Double(proximity))))
+            .help(contextHelp)
         }
     }
 
@@ -381,6 +423,9 @@ struct SessionTraitView: View {
                 .padding(leftSide ? .leading : .trailing, 8 * scale)
                 .padding(.bottom, 4 * scale)
                 .opacity(min(1, Double(proximity - 0.5) / 0.3))
+                .help(session.sourceKind == .ide
+                    ? String(localized: "tooltip.overlay.source.ide")
+                    : String(localized: "tooltip.overlay.source.terminal"))
         }
     }
 
@@ -401,6 +446,7 @@ struct SessionTraitView: View {
                     Text(stateLabel)
                         .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
                         .foregroundStyle(activeColor.opacity(0.85))
+                        .help(stateHelp)
 
                 case .projectAndBranch:
                     titleRow(session.userSessionName ?? session.projectName)
@@ -410,6 +456,7 @@ struct SessionTraitView: View {
                             .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
                             .foregroundStyle(activeColor.opacity(0.85))
                             .layoutPriority(1)
+                            .help(stateHelp)
 
                         if let branch = session.visibleBranch {
                             Text("·")
@@ -420,6 +467,7 @@ struct SessionTraitView: View {
                                 .foregroundStyle(.white.opacity(0.5))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
+                                .help(String(format: String(localized: "tooltip.overlay.branch"), branch))
                         }
                     }
                     // Reserve space for the source icon in the corner so a long
@@ -443,16 +491,19 @@ struct SessionTraitView: View {
         HStack(spacing: 4 * scale) {
             if let accountColorHex, !leftSide {
                 AccountDot(colorHex: accountColorHex, size: 6 * scale)
+                    .help(accountName)
             }
             Text(title)
                 .font(.system(size: 11.5 * scale, weight: .semibold, design: fontDesign))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .help(String(format: String(localized: "tooltip.overlay.title"), title, session.projectPath))
             // Docked on the left the text is right-aligned, so the dot sits
             // on the outer edge, after the title.
             if let accountColorHex, leftSide {
                 AccountDot(colorHex: accountColorHex, size: 6 * scale)
+                    .help(accountName)
             }
         }
     }

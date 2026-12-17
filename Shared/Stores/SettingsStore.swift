@@ -160,6 +160,42 @@ final class SettingsStore: ObservableObject {
     static let homeLayoutKey = "dashboardLayout"
     static let sectionOrderKey = "sectionOrder"
 
+    // MARK: - Arrangements
+
+    /// The rows the user dragged each section's cards into on the home page,
+    /// by `DashboardArrangement.storageKey`. A section with no entry draws
+    /// the automatic layout, so this stays empty until a first drag.
+    @Published private(set) var dashboardArrangements: [String: [[String]]] {
+        didSet {
+            guard dashboardArrangements != oldValue else { return }
+            if dashboardArrangements.isEmpty {
+                UserDefaults.standard.removeObject(forKey: Self.dashboardArrangementsKey)
+            } else if let data = try? JSONEncoder().encode(dashboardArrangements) {
+                UserDefaults.standard.set(data, forKey: Self.dashboardArrangementsKey)
+            }
+        }
+    }
+
+    static let dashboardArrangementsKey = "dashboardArrangements"
+
+    /// The stored rows of a section, nil while it was never arranged.
+    /// `solo` is true when the section has the page to itself.
+    func dashboardArrangement(for section: HomeSection, solo: Bool) -> [[String]]? {
+        dashboardArrangements[DashboardArrangement.storageKey(section: section, solo: solo)]
+    }
+
+    /// Stores a section's rows; nil puts it back on the automatic layout.
+    func setDashboardArrangement(_ rows: [[String]]?, for section: HomeSection, solo: Bool) {
+        var next = dashboardArrangements
+        next[DashboardArrangement.storageKey(section: section, solo: solo)] = rows
+        dashboardArrangements = next
+    }
+
+    /// Every section back on the automatic layout.
+    func resetDashboardArrangements() {
+        dashboardArrangements = [:]
+    }
+
     // MARK: - Provider names and colours
 
     /// The names and colours the user gave Codex, Muse and Antigravity from
@@ -452,6 +488,15 @@ final class SettingsStore: ObservableObject {
 
         if sectionOrder.contains(id.rawValue) {
             sectionOrder.removeAll { $0 == id.rawValue }
+        }
+
+        let arrangementKeys = [true, false].map {
+            DashboardArrangement.storageKey(section: .claude(id), solo: $0)
+        }
+        if arrangementKeys.contains(where: { dashboardArrangements[$0] != nil }) {
+            var next = dashboardArrangements
+            arrangementKeys.forEach { next.removeValue(forKey: $0) }
+            dashboardArrangements = next
         }
 
         let heroKey = heroWindowKey(.claude, account: id)
@@ -950,6 +995,8 @@ final class SettingsStore: ObservableObject {
         self.homeLayout = UserDefaults.standard.string(forKey: Self.homeLayoutKey)
             .flatMap(HomeLayout.init(rawValue:)) ?? .auto
         self.sectionOrder = UserDefaults.standard.stringArray(forKey: Self.sectionOrderKey) ?? []
+        self.dashboardArrangements = UserDefaults.standard.data(forKey: Self.dashboardArrangementsKey)
+            .flatMap { try? JSONDecoder().decode([String: [[String]]].self, from: $0) } ?? [:]
         self.providerIdentities = ProviderIdentities.load()
         self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")

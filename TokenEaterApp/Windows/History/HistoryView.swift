@@ -129,11 +129,15 @@ struct HistoryView: View {
                     .tracking(0.8)
                     .foregroundStyle(DS.Palette.textTertiary)
             }
+            .help(String(format: String(localized: "tooltip.history.active"), total.formatted()))
 
             VStack(alignment: .leading, spacing: 6) {
                 breakdownLine(label: "history.hero.active", value: total)
+                    .help(String(format: String(localized: "tooltip.history.active"), total.formatted()))
                 breakdownLine(label: "history.hero.cached", value: cached)
+                    .help(String(format: String(localized: "tooltip.history.cached"), cached.formatted()))
                 breakdownLine(label: "history.hero.cacheHit", percent: cacheHit)
+                    .help(String(format: String(localized: "tooltip.history.cacheHit"), precisePercent(cacheHit)))
             }
             .font(DS.Typography.label)
 
@@ -183,6 +187,7 @@ struct HistoryView: View {
                 )
         )
         .animation(DS.Motion.easeInOut, value: store.summary.sessionsCount)
+        .help(String(localized: "tooltip.history.sessions"))
     }
 
     private func deltaBadge(_ percent: Double, previous: Int) -> some View {
@@ -208,6 +213,7 @@ struct HistoryView: View {
             Capsule().fill(color.opacity(0.16))
                 .overlay(Capsule().stroke(color.opacity(0.4), lineWidth: 0.6))
         )
+        .help(String(format: String(localized: "tooltip.history.delta"), previous.formatted()))
     }
 
     private func breakdownLine(label: String.LocalizationValue, value: Int) -> some View {
@@ -240,6 +246,11 @@ struct HistoryView: View {
             return String(format: "%.1f%%", value)
         }
         return String(format: "%.0f%%", value)
+    }
+
+    /// One decimal, for a tooltip beside a rounded percentage.
+    private func precisePercent(_ fraction: Double) -> String {
+        String(format: "%.1f%%", fraction * 100)
     }
 
     // MARK: - Toolbar (range + filter chips)
@@ -368,6 +379,7 @@ struct HistoryView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(rangeHelp(r))
             }
         }
         .padding(3)
@@ -453,6 +465,7 @@ struct HistoryView: View {
         }
         .buttonStyle(.plain)
         .disabled(!isPresent)
+        .help(filterChipHelp(filter: filter, label: label, total: total, isPresent: isPresent))
     }
 
     // MARK: - Stats card (tabbed)
@@ -531,6 +544,7 @@ struct HistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(statsTabHelp(tab))
     }
 
     private func selectTab(_ tab: HistoryStatsTab) {
@@ -1226,22 +1240,28 @@ struct HistoryView: View {
                 value: formatPercent(store.summary.cacheHitRate * 100),
                 sub: String(format: String(localized: "history.chip.cacheHit.sub"), TokenFormatter.compact(store.summary.totalCached))
             )
+            .help(String(format: String(localized: "tooltip.history.chip.cacheHit"),
+                         precisePercent(store.summary.cacheHitRate), store.summary.totalCached.formatted()))
             chipCard(
                 label: "history.chip.heaviest",
                 value: heaviestLabel,
                 sub: heaviestSub
             )
+            .help(heaviestHelp)
             topProjectChip
             chipCard(
                 label: "history.chip.topModel",
                 value: topModelLabel,
                 sub: topModelSub
             )
+            .help(topModelHelp)
             chipCard(
                 label: "history.chip.avgPerSession",
                 value: TokenFormatter.compact(store.summary.averagePerSession),
                 sub: String(format: String(localized: "history.chip.avgPerSession.sub"), store.summary.sessionsCount)
             )
+            .help(String(format: String(localized: "tooltip.history.chip.avgPerSession"),
+                         store.summary.averagePerSession.formatted()))
         }
     }
 
@@ -1378,6 +1398,49 @@ struct HistoryView: View {
         return String(format: String(localized: "history.chip.topModel.sub"), pct)
     }
 
+    // MARK: - Tooltips
+
+    private func rangeHelp(_ range: HistoryRange) -> String {
+        switch range {
+        case .twentyFourHours: return String(localized: "tooltip.history.range.24h")
+        case .sevenDays:       return String(localized: "tooltip.history.range.7d")
+        case .thirtyDays:      return String(localized: "tooltip.history.range.30d")
+        case .ninetyDays:      return String(localized: "tooltip.history.range.90d")
+        }
+    }
+
+    private func filterChipHelp(filter: HistoryFilter, label: String, total: Int, isPresent: Bool) -> String {
+        if filter.isAll {
+            return String(format: String(localized: "tooltip.history.filter.all"), total.formatted())
+        }
+        guard isPresent else {
+            return String(format: String(localized: "tooltip.history.filter.absent"), label)
+        }
+        return String(format: String(localized: "tooltip.history.filter.family"), label, total.formatted())
+    }
+
+    private func statsTabHelp(_ tab: HistoryStatsTab) -> String {
+        switch tab {
+        case .tokens:   return String(localized: "tooltip.history.tab.tokens")
+        case .projects: return String(localized: "tooltip.history.tab.projects")
+        case .sessions: return String(localized: "tooltip.history.tab.sessions")
+        case .cache:    return String(localized: "tooltip.history.tab.cache")
+        }
+    }
+
+    private var heaviestHelp: String {
+        let tokens = store.summary.heaviestBucket?.totalActive ?? 0
+        if store.range.isHourly {
+            return String(format: String(localized: "tooltip.history.chip.heaviest.hour"), tokens.formatted())
+        }
+        return String(format: String(localized: "tooltip.history.chip.heaviest.day"), tokens.formatted())
+    }
+
+    private var topModelHelp: String {
+        let tokens = store.summary.topModel?.tokens ?? 0
+        return String(format: String(localized: "tooltip.history.chip.topModel"), tokens.formatted())
+    }
+
     // MARK: - Color helpers
 
     /// Refined model palette - lower saturation than the brand pacing scale,
@@ -1461,12 +1524,14 @@ private struct ProjectsStatsList: View {
             Text(String(localized: "history.projects.caption"))
                 .font(.system(size: 10))
                 .foregroundStyle(DS.Palette.textTertiary)
+                .help(String(localized: "tooltip.history.projects.caption"))
             Spacer(minLength: DS.Spacing.sm)
             Text(String(format: String(localized: "history.projects.footer"),
                         projects.count, TokenFormatter.compact(total)))
                 .font(.system(size: 10))
                 .foregroundStyle(DS.Palette.textTertiary)
                 .monospacedDigit()
+                .help(String(format: String(localized: "tooltip.history.projects.total"), total.formatted()))
         }
     }
 
@@ -1489,6 +1554,7 @@ private struct ProjectsStatsList: View {
                     .truncationMode(.tail)
 
                 shareBar(fraction: barFraction, rank: rank)
+                    .help(String(localized: "tooltip.history.projects.bar"))
             }
 
             Spacer(minLength: 12)
@@ -1503,6 +1569,8 @@ private struct ProjectsStatsList: View {
                     .foregroundStyle(DS.Palette.textTertiary)
                     .monospacedDigit()
             }
+            .help(String(format: String(localized: "tooltip.history.projects.row"),
+                         project.tokens.formatted(), sharePercentLabel(share)))
         }
         .padding(.horizontal, DS.Spacing.xs)
         .padding(.vertical, 8)

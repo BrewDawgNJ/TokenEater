@@ -204,6 +204,10 @@ final class OverlayWindowController {
         panel.hasShadow = false
         panel.level = .floating
         panel.isFloatingPanel = true
+        // The overlay floats over other apps, so TokenEater is rarely the
+        // active one when the pointer is on a card: without this its
+        // tooltips would never show.
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         panel.ignoresMouseEvents = true

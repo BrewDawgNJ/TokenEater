@@ -64,6 +64,7 @@ struct CodexInvitationRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("monitoring.codex.invitation.dismiss"))
+                .help(Text("monitoring.codex.invitation.dismiss"))
             }
             .padding(.horizontal, DS.Spacing.sm)
             .padding(.vertical, 10)

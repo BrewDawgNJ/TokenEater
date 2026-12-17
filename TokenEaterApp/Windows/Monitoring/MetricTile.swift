@@ -19,6 +19,8 @@ struct TileDescriptor {
     /// False for a login that failed with nothing to show: see
     /// `MetricTile.hasNumbers`.
     var hasNumbers: Bool = true
+    /// The window is at its limit: see `MetricTile.limitReached`.
+    var limitReached: Bool = false
 }
 
 struct MetricTile: View {
@@ -48,6 +50,9 @@ struct MetricTile: View {
     /// False for a login that failed with nothing to show: the tile reads
     /// "--" in grey, never a 0% that would pass for a fresh reading.
     var hasNumbers: Bool = true
+    /// The window is at its limit: a small warning triangle follows the
+    /// label, on both faces.
+    var limitReached: Bool = false
 
     /// Set by the grid for all its cards at once; nil lets this card shed
     /// words on its own.
@@ -109,6 +114,13 @@ struct MetricTile: View {
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovered = hovering }
         }
+        .help(DashboardTooltips.lines(
+            DashboardTooltips.usage(
+                window: label, pct: pct, countdown: resetText, resetDate: resetDate,
+                windowDuration: windowDuration, hasNumbers: hasNumbers, lastNumbersDate: lastNumbersDate
+            ),
+            String(localized: "tooltip.dashboard.tile.flip")
+        ))
     }
 
     @ViewBuilder
@@ -120,6 +132,9 @@ struct MetricTile: View {
                     .foregroundStyle(color.opacity(0.8))
                     .frame(width: 14)
                 tileLabel(suffix: nil)
+                if limitReached {
+                    limitMark
+                }
                 Spacer(minLength: 0)
             }
 
@@ -200,6 +215,14 @@ struct MetricTile: View {
                 tileLabelText(label)
             }
         }
+    }
+
+    private var limitMark: some View {
+        DashboardLimitMark(size: 9, tooltip: DashboardLimitMark.tooltip(
+            window: label,
+            countdown: resetText,
+            clock: resetDate.map(absoluteResetText(date:))
+        ))
     }
 
     private func tileLabelText(_ text: String) -> some View {
@@ -298,6 +321,9 @@ struct MetricTile: View {
                     .foregroundStyle(color.opacity(0.8))
                     .frame(width: 14)
                 tileLabel(suffix: "7D")
+                if limitReached {
+                    limitMark
+                }
                 Spacer(minLength: 0)
                 if let delta = insights?.deltaPercent {
                     Text(String(format: "%+.0f%%", delta))

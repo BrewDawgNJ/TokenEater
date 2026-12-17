@@ -206,6 +206,7 @@ private struct GaugeRingCell: View {
         // this the VStack is only as wide as the ring and the layout pins it
         // to the cell's leading edge (visibly off-centre for half / third).
         .frame(maxWidth: .infinity)
+        .help(snapshot.helpText(settings: settingsStore))
         .unscaledHelp(snapshot.unscaledNote)
     }
 
@@ -298,6 +299,7 @@ private struct ChipCell: View {
         }
         .padding(10)
         .popoverCard()
+        .help(snapshot.helpText(settings: settingsStore))
         .unscaledHelp(snapshot.unscaledNote)
     }
 }
@@ -384,6 +386,7 @@ private struct ArcCell: View {
             }
         }
         .frame(height: 150)
+        .help(snapshot.helpText(showing: content, settings: settingsStore))
         .unscaledHelp(isUnscaled ? snapshot.unscaledNote : nil)
     }
 
@@ -497,6 +500,7 @@ private struct BigTextCell: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .popoverCard()
+        .help(snapshot.helpText(showing: content, settings: settingsStore))
         .unscaledHelp(content == .percent ? snapshot.unscaledNote : nil)
     }
 
@@ -557,6 +561,7 @@ private struct PaceIdleRow: View {
                 .foregroundStyle(.white.opacity(0.3))
                 .frame(width: 48, alignment: .trailing)
         }
+        .help(String(localized: "tooltip.popover.pace.idle"))
     }
 }
 
@@ -579,6 +584,7 @@ private struct PaceIdleCardCell: View {
         .padding(.vertical, verticalPadding)
         .padding(.horizontal, 10)
         .popoverCard()
+        .help(String(localized: "tooltip.popover.pace.idle"))
     }
 }
 
@@ -613,6 +619,7 @@ private struct PaceTileCell: View {
         }
         .padding(10)
         .popoverCard()
+        .help(pacing.popoverHelpText(label: label))
     }
 }
 
@@ -639,6 +646,7 @@ private struct PaceTextCell: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
         .popoverCard()
+        .help(pacing.popoverHelpText(label: label))
     }
 }
 
@@ -771,6 +779,7 @@ private struct PlanBadgeCell: View {
         .padding(.vertical, 2)
         .background(tint.opacity(0.3))
         .clipShape(Capsule())
+        .help(String(format: String(localized: "tooltip.popover.plan"), settingsStore.providerIdentities.name(for: provider), plan))
     }
 
     /// One badge per running Claude account whose plan is known, then
@@ -926,6 +935,32 @@ private extension View {
     }
 }
 
+private extension PopoverMetricResolver.UsageSnapshot {
+    /// The tooltip of a usage cell: whose limit it is, how much of it is used
+    /// and when it resets. `content` is what an arc or big-text cell prints,
+    /// so one showing a countdown it does not have says so. An amount with no
+    /// scale keeps its own note, the one `unscaledHelp` shows.
+    @MainActor
+    func helpText(showing content: PopoverMetricContent = .percent, settings: SettingsStore) -> String {
+        // The provider's name, where the cell draws only its mark or nothing.
+        var name = label
+        if let provider, settings.activeProviders.count > 1 {
+            name = String(format: String(localized: "tooltip.popover.usage.named"),
+                          settings.providerIdentities.name(for: provider), label)
+        }
+        if content == .resetCountdown && resetText.isEmpty {
+            return String(format: String(localized: "tooltip.popover.reset.none"), name)
+        }
+        if unscaledValue != nil {
+            return unscaledNote ?? String(format: String(localized: "tooltip.popover.usage.noNumbers"), name)
+        }
+        if resetText.isEmpty {
+            return String(format: String(localized: "tooltip.popover.usage"), name, pct)
+        }
+        return String(format: String(localized: "tooltip.popover.usage.reset"), name, pct, resetText)
+    }
+}
+
 /// Lets an amount ("$1,235") shrink to fit where a short percentage always
 /// fit. Inactive, it returns the content untouched, so a percentage cell
 /// lays out exactly as before.
@@ -973,6 +1008,7 @@ struct ProviderMetricLabel: View {
         HStack(spacing: 2.5) {
             if let provider, settingsStore.activeProviders.count > 1 {
                 ProviderGlyph(provider: provider, size: size - 1)
+                    .help(settingsStore.providerIdentities.name(for: provider))
             }
             Text(uppercased ? text.uppercased() : text)
                 .tracking(tracking)

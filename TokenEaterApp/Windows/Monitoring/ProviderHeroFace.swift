@@ -45,6 +45,14 @@ struct ProviderHeroFace: View {
     /// from the window, not from the date, so the card keeps its shape all
     /// week.
     var namesResetDay: Bool = false
+    /// The window is at its limit: a small warning triangle follows the
+    /// label.
+    var limitReached: Bool = false
+    /// Drawn in place of the percentage: a pacing card in the glance format
+    /// shows its signed delta ("+38") there, and the ring its usage.
+    var numberText: String? = nil
+    /// Drawn in place of the reset line: a pacing card's message.
+    var caption: String? = nil
     @Environment(\.glowIntensity) private var glowIntensity
     /// A header above the column names it already: the label keeps the
     /// window alone, and the provider's mark beside it.
@@ -145,6 +153,13 @@ struct ProviderHeroFace: View {
                         .tracking(1.5)
                         .foregroundStyle(DS.Palette.textSecondary)
                         .lineLimit(1)
+                    if limitReached {
+                        DashboardLimitMark(size: 11, tooltip: DashboardLimitMark.tooltip(
+                            window: windowLabel,
+                            countdown: resetText,
+                            clock: resetClockTime(dayOnly: false)
+                        ))
+                    }
                 }
 
                 // Never truncated: this number is what the card is for. The
@@ -156,7 +171,9 @@ struct ProviderHeroFace: View {
                     number("100")
                         .hidden()
                         .accessibilityHidden(true)
-                    if hasNumbers {
+                    if let numberText {
+                        number(numberText)
+                    } else if hasNumbers {
                         number("\(pct)")
                     } else {
                         number("--", percent: false)
@@ -165,7 +182,9 @@ struct ProviderHeroFace: View {
                 .fixedSize()
                 .layoutPriority(1)
 
-                if !hasNumbers {
+                if let caption {
+                    captionLine(caption)
+                } else if !hasNumbers {
                     noNumbersLine
                 } else if let lastNumbersDate {
                     lastNumbersLine(lastNumbersDate)
@@ -204,6 +223,21 @@ struct ProviderHeroFace: View {
                     .foregroundStyle(gaugeColor.opacity(0.55))
                     .baselineOffset(5)
             }
+        }
+    }
+
+    /// A line of words where the reset line would be, held at its height
+    /// so two glance cards side by side stay level.
+    private func captionLine(_ text: String) -> some View {
+        ZStack(alignment: .leading) {
+            Text(" ")
+                .font(DS.Typography.countdown(17, monospaced: true))
+                .hidden()
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(gaugeColor.opacity(0.9))
+                .lineLimit(1)
         }
     }
 

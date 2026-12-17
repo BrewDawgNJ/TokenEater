@@ -93,6 +93,27 @@ struct RateWindowSnapshot: Equatable, Identifiable {
 }
 
 extension RateWindowSnapshot {
+    /// The window is at its cap.
+    var isAtLimit: Bool { utilization >= 100 }
+
+    /// The windows whose dashboard cards wear the limit mark, by id.
+    ///
+    /// None while the provider reports no limit reached. Otherwise every
+    /// window at its cap. When the provider says a limit is reached and no
+    /// window is at 100% (Codex's flag is the account's, not a window's),
+    /// the glance card's window carries it, so the state still shows on a
+    /// card.
+    static func limitMarked(
+        windows: [RateWindowSnapshot],
+        hero: RateWindowSnapshot?,
+        limitReached: Bool
+    ) -> Set<String> {
+        guard limitReached else { return [] }
+        let atLimit = windows.filter(\.isAtLimit).map(\.id)
+        if !atLimit.isEmpty { return Set(atLimit) }
+        return hero.map { [$0.id] } ?? []
+    }
+
     /// The one place a provider's raw window becomes a snapshot: countdown
     /// strings and pacing are derived here, so Codex, Muse and any later
     /// window-based provider format and pace identically.

@@ -87,6 +87,7 @@ struct TopPillsNav: View {
             .scaleEffect(isHovered && !isActive ? 1.02 : 1.0)
         }
         .buttonStyle(.plain)
+        .help(tooltip(for: space))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) {
                 if hovering {
@@ -105,6 +106,16 @@ struct TopPillsNav: View {
 
     /// Highlight surface for the active pill. Tinted with the destination
     /// accent (green / blue / orange), with an outer halo via shadow.
+    /// What each space holds, said on hover.
+    private func tooltip(for space: AppSpace) -> String {
+        switch space {
+        case .monitoring: String(localized: "tooltip.nav.monitoring")
+        case .history:    String(localized: "tooltip.nav.history")
+        case .studio:     String(localized: "tooltip.nav.studio")
+        case .settings:   String(localized: "tooltip.nav.settings")
+        }
+    }
+
     private func highlight(accent: Color) -> some View {
         RoundedRectangle(cornerRadius: DS.Radius.input, style: .continuous)
             .fill(

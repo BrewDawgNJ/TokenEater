@@ -54,6 +54,7 @@ struct StudioScopePicker: View {
                     .foregroundStyle(DS.Palette.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .help(String(localized: "studio.scope.hint"))
             }
             .padding(.horizontal, DS.Spacing.md)
             .padding(.vertical, DS.Spacing.sm)
@@ -124,10 +125,15 @@ struct StudioScopePicker: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        // The full name for the narrow variant, nothing for the plain pills,
-        // which carry their whole label already.
-        .help(account?.name ?? "")
+        // What picking the scope does, with the full name the narrow variant
+        // drops.
+        .help(scopeHelp(choice, name: account?.name ?? scopeLabel(choice)))
         .accessibilityLabel(account?.name ?? scopeLabel(choice))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
+    }
+
+    private func scopeHelp(_ choice: ModeChoice, name: String) -> String {
+        guard choice.mode != .all else { return String(localized: "tooltip.studio.scope.all") }
+        return String(format: String(localized: "tooltip.studio.scope.one"), name)
     }
 }

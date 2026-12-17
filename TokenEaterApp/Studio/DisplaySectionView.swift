@@ -21,12 +21,14 @@ struct DisplaySectionView: View {
                 ) {
                     settingsStore.showMenuBar.toggle()
                 }
+                .help(String(localized: "tooltip.studio.menuBar.toggle"))
             },
             previewFooter: {
                 colorsGroup
                 StudioResetButton {
                     resetDisplayDefaults()
                 }
+                .help(String(localized: "tooltip.studio.menuBar.reset"))
             }
         )
     }
@@ -48,6 +50,7 @@ struct DisplaySectionView: View {
                     ) {
                         themeStore.menuBarMonochrome = false
                     }
+                    .help(String(localized: "tooltip.studio.menuBar.colorCustom"))
                     BinaryChoiceChip(
                         label: String(localized: "settings.theme.color.mono"),
                         icon: "circle.lefthalf.filled.inverse",
@@ -55,6 +58,7 @@ struct DisplaySectionView: View {
                     ) {
                         themeStore.menuBarMonochrome = true
                     }
+                    .help(String(localized: "tooltip.studio.menuBar.colorMono"))
                 }
 
                 Divider().opacity(0.12)
@@ -67,6 +71,11 @@ struct DisplaySectionView: View {
                         fallback: .white,
                         disabled: settingsStore.smartColorEnabled
                     )
+                    .help(
+                        settingsStore.smartColorEnabled
+                            ? String(localized: "tooltip.studio.menuBar.resetColor.smart")
+                            : String(localized: "tooltip.studio.menuBar.resetColor")
+                    )
                 }
                 // Period-label ("5h" / "7d") colour is tweakable in BOTH modes,
                 // including monochrome, so a light-menu-bar user can fix its
@@ -78,6 +87,7 @@ struct DisplaySectionView: View {
                     fallback: .white.opacity(0.55),
                     disabled: false
                 )
+                .help(String(localized: "tooltip.studio.menuBar.periodColor"))
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: themeStore.menuBarMonochrome)
         }

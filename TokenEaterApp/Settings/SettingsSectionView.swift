@@ -46,6 +46,7 @@ struct SettingsSectionView: View {
                             .font(.system(size: 11, weight: .medium))
                             .buttonStyle(.plain)
                             .foregroundStyle(.orange)
+                            .help(String(localized: "tooltip.settings.update.download"))
                         } else {
                             Button(String(localized: "update.check")) {
                                 updateStore.checkForUpdates()
@@ -110,6 +111,7 @@ struct SettingsSectionView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .help(String(localized: "tooltip.settings.general.whatsNew"))
 
                         Button {
                             settingsStore.hasCompletedOnboarding = false
@@ -141,7 +143,8 @@ struct SettingsSectionView: View {
             glassCard {
                 VStack(alignment: .leading, spacing: 8) {
                     cardLabel(String(localized: "settings.tab.proxy"))
-                    darkToggle(String(localized: "settings.proxy.toggle"), isOn: $settingsStore.proxyEnabled)
+                    darkToggle(String(localized: "settings.proxy.toggle"), isOn: $settingsStore.proxyEnabled,
+                               help: String(localized: "tooltip.settings.proxy.toggle"))
                     if settingsStore.proxyEnabled {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -151,6 +154,7 @@ struct SettingsSectionView: View {
                                 TextField("127.0.0.1", text: $settingsStore.proxyHost)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 12, design: .monospaced))
+                                    .help(String(localized: "tooltip.settings.proxy.host"))
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(String(localized: "settings.proxy.port"))
@@ -160,6 +164,7 @@ struct SettingsSectionView: View {
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 12, design: .monospaced))
                                     .frame(width: 80)
+                                    .help(String(localized: "tooltip.settings.proxy.port"))
                             }
                         }
                     }
@@ -178,6 +183,7 @@ struct SettingsSectionView: View {
                         Text(formatInterval(settingsStore.refreshInterval))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.9))
+                            .help(String(localized: "tooltip.settings.refresh.interval"))
                     }
                     TokenEaterSlider(
                         value: Binding(
@@ -188,6 +194,7 @@ struct SettingsSectionView: View {
                         step: 60,
                         showsTicks: true
                     )
+                    .help(String(localized: "tooltip.settings.refresh.interval"))
                     if settingsStore.refreshInterval < 300 {
                         Label {
                             Text(String(localized: "settings.refresh.warning"))
@@ -221,6 +228,7 @@ struct SettingsSectionView: View {
                             Text(formatInterval(Int(statusPollIntervalSeconds)))
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(.white.opacity(0.9))
+                                .help(String(localized: "settings.status.group.polling.hint"))
                         }
                         TokenEaterSlider(
                             value: $statusPollIntervalSeconds,
@@ -228,6 +236,7 @@ struct SettingsSectionView: View {
                             step: 60,
                             showsTicks: true
                         )
+                        .help(String(localized: "settings.status.group.polling.hint"))
                         darkToggle(String(localized: "settings.status.badge"), isOn: $settingsStore.statusShowMenuBarBadge)
                     }
                 }
@@ -286,6 +295,7 @@ struct SettingsSectionView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
+                    .help(updateStore.brewUninstallCommand)
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(updateStore.brewUninstallCommand, forType: .string)
@@ -297,6 +307,7 @@ struct SettingsSectionView: View {
                         .foregroundStyle(brewCopied ? .green : .white.opacity(0.4))
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "tooltip.settings.brew.copy"))
                 Spacer()
                 Button(String(localized: "update.brew.dismiss")) {
                     updateStore.dismissBrewMigration()
@@ -385,6 +396,7 @@ private struct AboutLinkRow: View {
             .offset(y: (isHovering && !reduceMotion) ? -1 : 0)
         }
         .buttonStyle(.plain)
+        .help(String(format: String(localized: "tooltip.settings.about.link"), url.absoluteString))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovering = hovering }
         }

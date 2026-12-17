@@ -35,12 +35,14 @@ struct VendorStatusBanner: View {
                 Link(String(localized: "status.banner.view"), destination: status.statusPageURL)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(tint(status.health))
+                    .help(String(localized: "tooltip.popover.status.openPage"))
             }
             if let incident = status.activeIncidents.first {
                 Text(incident.name)
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(2)
+                    .help(incident.name)
             }
         }
     }

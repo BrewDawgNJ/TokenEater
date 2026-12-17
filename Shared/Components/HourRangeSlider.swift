@@ -70,6 +70,7 @@ struct HourRangeSlider: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(String(localized: "settings.pacing.workweek.hours")))
         .accessibilityValue(Text(String(format: "%02d:00 - %02d:00", startHour, endHour)))
+        .help(String(localized: "tooltip.settings.hourRange"))
     }
 
     private func fraction(_ hour: Int) -> CGFloat {

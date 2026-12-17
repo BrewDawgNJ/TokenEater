@@ -92,8 +92,19 @@ private struct StudioSurfaceCard: View {
             .dsShadow(isActive || isHovering ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovering, accent: accent, cornerRadius: DS.Radius.card))
+        .help(surfaceHelp)
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovering = hovering }
+        }
+    }
+
+    /// What the card opens and what its miniature shows.
+    private var surfaceHelp: String {
+        switch surface {
+        case .dashboard: return String(localized: "tooltip.studio.surface.dashboard")
+        case .popover:   return String(localized: "tooltip.studio.surface.popover")
+        case .menuBar:   return String(localized: "tooltip.studio.surface.menuBar")
+        case .themes:    return String(localized: "tooltip.studio.surface.themes")
         }
     }
 

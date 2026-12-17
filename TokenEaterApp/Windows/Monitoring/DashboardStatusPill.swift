@@ -5,6 +5,8 @@ struct DashboardStatusPill: View {
     var label: String = ""
     let value: String
     let tint: Color
+    /// The pill opens a page: a small arrow after the value says so.
+    var isLink: Bool = false
 
     var body: some View {
         HStack(spacing: DS.Spacing.xs) {
@@ -26,6 +28,11 @@ struct DashboardStatusPill: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(DS.Palette.textPrimary)
                 .lineLimit(1)
+            if isLink {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(tint)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -47,6 +54,13 @@ struct DashboardPill: Identifiable {
     var label: String = ""
     let value: String
     let tint: Color
+    /// What the pill is, said on hover: its label goes when room runs
+    /// short, and its value can be cut.
+    var help: String = ""
+    /// Where a click on the pill goes, for a pill that stands for something
+    /// the user acts on elsewhere (Codex's banked resets are used on its
+    /// usage page).
+    var url: URL? = nil
 }
 
 /// A footer's pills: on one line while they fit whole, else one under the
@@ -58,7 +72,13 @@ struct DashboardPillRow: View {
     /// Under a column header the plan already sits at the header's end, so
     /// the tier pill (id "tier") stays out.
     private var shown: [DashboardPill] {
-        columnHeaded ? pills.filter { $0.id != "tier" } : pills
+        Self.shown(pills, headed: columnHeaded)
+    }
+
+    /// The pills a footer draws. Shared with the page, which leaves a
+    /// footer with none out of the cards it lets the user arrange.
+    static func shown(_ pills: [DashboardPill], headed: Bool) -> [DashboardPill] {
+        headed ? pills.filter { $0.id != "tier" } : pills
     }
 
     var body: some View {
@@ -78,7 +98,19 @@ struct DashboardPillRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    @ViewBuilder
     private func pill(_ pill: DashboardPill, labelled: Bool) -> some View {
-        DashboardStatusPill(icon: pill.icon, label: labelled ? pill.label : "", value: pill.value, tint: pill.tint)
+        let face = DashboardStatusPill(
+            icon: pill.icon, label: labelled ? pill.label : "", value: pill.value, tint: pill.tint,
+            isLink: pill.url != nil
+        )
+        let help = pill.help.isEmpty ? pill.value : pill.help
+        if let url = pill.url {
+            Link(destination: url) { face }
+                .buttonStyle(.plain)
+                .help(help)
+        } else {
+            face.help(help)
+        }
     }
 }

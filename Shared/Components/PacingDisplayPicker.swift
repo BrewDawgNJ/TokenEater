@@ -31,7 +31,16 @@ struct PacingDisplayPicker: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(tooltip(for: item.mode))
             }
+        }
+    }
+
+    private func tooltip(for mode: PacingDisplayMode) -> String {
+        switch mode {
+        case .dot:      return String(localized: "tooltip.studio.pacingDisplay.dot")
+        case .dotDelta: return String(localized: "tooltip.studio.pacingDisplay.dotDelta")
+        case .delta:    return String(localized: "tooltip.studio.pacingDisplay.delta")
         }
     }
 }

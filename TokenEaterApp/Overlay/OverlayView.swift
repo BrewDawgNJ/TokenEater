@@ -39,6 +39,7 @@ struct OverlayView: View {
                     .interactiveSpring(response: 0.18, dampingFraction: 0.78),
                     value: prox
                 )
+                .help(cardHelp(for: session))
                 .overlay(
                     WatcherContextMenuCatcher(
                         session: session,
@@ -80,6 +81,20 @@ struct OverlayView: View {
     private func accountColorHex(for session: ClaudeSession) -> String? {
         guard settingsStore.showsAccountMarkers else { return nil }
         return settingsStore.claudeAccount(session.account ?? .main)?.colorHex
+    }
+
+    /// What a card answers to, with how full the session's context window is
+    /// once it has usage to show.
+    private func cardHelp(for session: ClaudeSession) -> String {
+        guard let fraction = session.contextFraction,
+              let tokens = session.contextTokens,
+              let capacity = session.contextMax else {
+            return String(localized: "tooltip.overlay.card")
+        }
+        return String(
+            format: String(localized: "tooltip.overlay.card.context"),
+            Int((fraction * 100).rounded()), tokens.formatted(), capacity.formatted()
+        )
     }
 
     // MARK: - Dock-like proximity

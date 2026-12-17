@@ -83,6 +83,7 @@ struct OnboardingCard<Mark: View, Badge: View, Scene: View, Control: View>: View
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .help(statusText)
                 }
                 Spacer(minLength: 6)
                 control()
