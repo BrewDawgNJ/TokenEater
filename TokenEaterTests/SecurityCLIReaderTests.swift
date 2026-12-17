@@ -1,12 +1,46 @@
 import Testing
 import Foundation
 
-/// Tests for the pure JSON-extraction half of `SecurityCLIReader`. The
-/// `Process` spawn that calls `/usr/bin/security` is integration territory
-/// (the binary, the Keychain ACL, and the actual OAuth item must all line
-/// up); the JSON parser is exercised here in isolation.
+/// Exercise the reader with fixture processes and synthetic JSON. The real
+/// Keychain and its authorization prompts stay outside the test suite.
 @Suite("SecurityCLIReader.extractToken")
 struct SecurityCLIReaderTests {
+
+    @Test("A worker installs an exit callback before starting the helper")
+    func exitCallback() async throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/cat")
+        let input = Pipe()
+        child.standardInput = input
+        let result = Task.detached { SecurityCLIReader.runSecurity(child) }
+        // Hold the child at stdin so even a fast exit cannot hide a missing callback.
+        let deadline = Date().addingTimeInterval(2)
+        while !child.isRunning && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(child.isRunning)
+        #expect(child.terminationHandler != nil)
+        try input.fileHandleForWriting.write(contentsOf: Data("fixture".utf8))
+        try input.fileHandleForWriting.close()
+        let output = await result.value
+        #expect(output == .success("fixture"))
+    }
+
+    @Test("The reader drains both pipes while the helper is running")
+    func fullPipe() {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sh")
+        child.arguments = ["-c", "/usr/bin/head -c 1048576 /dev/zero >&2 && echo fixture"]
+        #expect(SecurityCLIReader.runSecurity(child) == .success("fixture"))
+    }
+
+    @Test("Control: a slow helper hits the three-second watchdog")
+    func watchdog() {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["10"]
+        #expect(SecurityCLIReader.runSecurity(child) == .failure(.timedOut))
+    }
 
     @Test("Valid Claude Code OAuth blob -> accessToken")
     func validBlob() {
