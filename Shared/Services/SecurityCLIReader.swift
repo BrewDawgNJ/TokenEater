@@ -84,7 +84,12 @@ final class SecurityCLIReader: SecurityCLIReaderProtocol, @unchecked Sendable {
         if let account { arguments += ["-a", account] }
         arguments.append("-w")
         task.arguments = arguments
+        return Self.runSecurity(task)
+    }
 
+    /// Separate the configured command from process I/O so tests can run a
+    /// local child without invoking security or querying the Keychain.
+    static func runSecurity(_ task: Process) -> Result<String, KeychainReadFailure> {
         let stdout = Pipe()
         let stderr = Pipe()
         task.standardOutput = stdout

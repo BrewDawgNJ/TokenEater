@@ -107,6 +107,11 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
 
     deinit { stopMonitoring() }
 
+    /// Scope a usage check to the same monitor that observes Muse's login file.
+    func withMuseUsage<T>(_ run: () throws -> T) rethrows -> T {
+        try run()
+    }
+
     // MARK: - TokenFileMonitorProtocol
 
     func startMonitoring() {
